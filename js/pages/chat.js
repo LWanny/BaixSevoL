@@ -834,7 +834,12 @@ export default async function pageChat(view) {
             const ok = await confirmBox({ title: '删除表情', text: `确定删除选中的 ${sel.size} 个表情吗？`, okText: '删除', danger: true });
             if (!ok) return;
             const ids = [...sel];
-            for (const id of ids) await delMedia(id);
+            /* 移出表情库但保留媒体（source→archived）：聊天历史里的表情包照常显示，
+               仅从表情库列表消失；重新导入会生成新表情 */
+            for (const id of ids) {
+              const row = await get('media', id);
+              if (row) await put('media', { ...row, source: 'archived' });
+            }
             medias = medias.filter((m) => !sel.has(m.id));
             const n = ids.length;
             sel.clear();
