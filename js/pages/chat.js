@@ -907,6 +907,11 @@ export default async function pageChat(view) {
     if (!files || !files.length) return;
     const source = owner === 'ta' ? 'ta-library' : 'library';
     for (const f of files) {
+      /* GIF 动图不过 canvas（会压成一帧静态 JPEG），原样保存 */
+      if ((f.type || '').toLowerCase() === 'image/gif') {
+        await saveMedia(f, { type: 'image', source, name: f.name });
+        continue;
+      }
       let out;
       try { out = await compressImage(f, 512, 0.9); } catch { out = { blob: f, w: 0, h: 0 }; }
       await saveMedia(out.blob, { type: 'image', w: out.w, h: out.h, source, name: f.name });

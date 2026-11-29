@@ -67,6 +67,12 @@ async function importImage(kind, url, owner = 'me') {
   try {
     const blob = await fetchBlob(url);
     if (blob.type && !blob.type.startsWith('image/')) throw new Error('不是图片');
+    /* GIF 动图不过 canvas（会压成一帧静态 JPEG），原样保存 */
+    const isGif = (blob.type || '').toLowerCase() === 'image/gif' || /\.gif(\?|$)/i.test(url);
+    if (isGif) {
+      await saveMedia(blob, { type: 'image', source, name });
+      return 'ok';
+    }
     const max = kind === 'sticker' ? 480 : 1080;
     const out = await compressImage(blob, max, 0.9);
     await saveMedia(out.blob, { type: 'image', w: out.w, h: out.h, source, name });
