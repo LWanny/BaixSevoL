@@ -115,13 +115,13 @@ export default async function pageCompose(view, params = {}) {
     clamp();
 
     const btn = el('button', {
-      class: 'mail-peek-btn', title: '长按看 TA 的信 · 拖动移位',
+      class: 'mail-peek-btn', title: '点击看 TA 的信 · 拖动移位',
       style: { left: pos.x + 'px', top: pos.y + 'px' }
     }, [iconImg('IC-CHT-004')]);
 
-    /* 原信浮层：容器不拦截事件（写信念纸仍可见），信纸卡片可滚动 */
+    /* 原信浮层：点图标显示，再点一下（图标或浮层任意处）回到回信 */
     const card = el('div', { class: 'peek-card' }, [
-      el('div', { class: 'peek-cap', text: '正在回 TA 的这封信 · 松手继续写' }),
+      el('div', { class: 'peek-cap', text: '正在回 TA 的这封信' }),
       el('div', { class: 'peek-text', text: letter.text || '（这封信没有文字）' })
     ]);
     if ((letter.images || []).length) {
@@ -136,42 +136,40 @@ export default async function pageCompose(view, params = {}) {
     const layer = el('div', { class: 'mail-peek-layer' }, [card]);
     layer.style.display = 'none';
 
-    const show = () => { layer.style.display = ''; peeking = true; };
-    const hide = () => { layer.style.display = 'none'; peeking = false; };
+    const show = () => { layer.style.display = ''; open = true; };
+    const hide = () => { layer.style.display = 'none'; open = false; };
 
-    let timer = null, peeking = false, dragging = false, sx = 0, sy = 0, moved = false;
+    let open = false, dragging = false, sx = 0, sy = 0;
 
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
     btn.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0) return;
       btn.setPointerCapture(e.pointerId);
-      sx = e.clientX; sy = e.clientY; moved = false;
-      timer = setTimeout(() => { if (!moved) show(); }, 280);   // 长按 280ms 出原信
+      sx = e.clientX; sy = e.clientY; dragging = false;
     });
     btn.addEventListener('pointermove', (e) => {
-      if (peeking) return;                                       // 看信中不拖动
       const dx = e.clientX - sx, dy = e.clientY - sy;
       if (!dragging && Math.hypot(dx, dy) < 8) return;           // 死区内不算拖
-      moved = true; dragging = true;
-      clearTimeout(timer);
+      dragging = true;
       pos.x = e.clientX - 26; pos.y = e.clientY - 26;
       clamp();
       btn.style.left = pos.x + 'px';
       btn.style.top = pos.y + 'px';
     });
     const finish = () => {
-      clearTimeout(timer);
-      if (peeking) hide();                                       // 松手 → 回到回信内容
-      else if (dragging) {
+      if (dragging) {
         try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch {}
       } else {
-        show();                                                  // 短点按：看 2.6 秒自动收起
-        setTimeout(() => { if (peeking) hide(); }, 2600);
+        open ? hide() : show();                                  // 点一下看信，再点一下回信
       }
       dragging = false;
     };
     btn.addEventListener('pointerup', finish);
-    btn.addEventListener('pointercancel', () => { clearTimeout(timer); if (peeking) hide(); dragging = false; });
+    btn.addEventListener('pointercancel', () => { dragging = false; });
+
+    /* 浮层打开时点图标/浮层空白处都关闭；点信纸卡片不关闭 */
+    layer.addEventListener('click', (e) => { if (e.target !== card) hide(); });
+    card.addEventListener('click', (e) => e.stopPropagation());
 
     view.appendChild(btn);
     view.appendChild(layer);
