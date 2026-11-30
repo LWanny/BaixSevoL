@@ -99,7 +99,7 @@ export default async function pageLetter(view, params) {
   } }, ['删除']);
 
   const replyBtn = isIn
-    ? el('button', { class: 'btn primary', onclick: () => go('/compose') }, ['回信'])
+    ? el('button', { class: 'btn primary', onclick: () => go('/compose?reply=' + letter.id) }, ['回信'])
     : null;
 
   const actions = el('div', { class: 'letter-actions' }, [favBtn, replyBtn, delBtn].filter(Boolean));
