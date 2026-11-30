@@ -60,6 +60,16 @@ export const DEFAULT_PARAMS = {
   imagePct: 5,          // 图片消息概率 %（从 media 表里抽一张已有图片）
   voicePct: 0,          // 语音消息概率 %（从字卡库的「语音」类里抽）
 
+  /* ---- 发牌面（TA 回复/主动时有概率发一轮牌面） ---- */
+  cardDrawEnabled: false,       // 发牌面开关
+  cardDrawPct: 15,              // 发牌面概率 %
+  cardDrawDecks: 'both',        // 牌面来源：both | tarot | lenormand
+  cardDrawMode: 'free',         // 抽牌方式：free（自由抽牌）| '1' | '3' | '5' | '7'
+  cardDrawMin: 1,               // 自由抽牌 · 一轮最少几张
+  cardDrawMax: 5,               // 自由抽牌 · 一轮最多几张
+  cardDrawMix: false,           // 混合抽牌：每轮从选中的方式里等概率挑一种
+  cardDrawMixOpts: ['free', '1', '3', '5', '7'],   // 混合池
+
   /* ---- 句尾附加（追加到文字消息末尾，不独立发） ---- */
   emojiPct: 15,         // 在文字消息里随机位置插入 emoji 的概率 %（命中后插 1~3 个）
   kaomojiPct: 10,       // 在文字消息句尾附加颜文字的概率 %

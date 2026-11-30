@@ -3300,3 +3300,10 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 
 /* 表情库 · 我的 / Ta 切换行 */
 .lib-tabs { margin-bottom: 10px; }
+
+/* 聊天 · 发牌面消息 */
+.content.cards-msg { background: transparent; padding: 0; }
+.cards-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.card-it { width: 72px; }
+.card-it img { width: 100%; aspect-ratio: 7 / 12; object-fit: cover; border-radius: 8px; background: #f0f0ee; box-shadow: 0 2px 6px rgba(0,0,0,.14); display: block; }
+.card-nm { font-size: 11px; color: var(--txt-dim); text-align: center; margin-top: 3px; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

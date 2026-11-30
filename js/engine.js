@@ -7,6 +7,31 @@ import { state } from './state.js';
 import { all } from './store.js';
 import { drawInspiration } from './inspiration.js';
 import { cfg } from './pinyinConfig.js';
+import { TAROT, LENORMAND } from './data/tongdeck.js';
+
+/** 发牌面 · 抽一轮牌：自由抽牌按最少/最多区间随机，或固定 1/3/5/7 张；
+    混合抽牌开启时从选中的方式里等概率挑一种；牌池按设置的来源（塔罗/雷诺曼/都有）。 */
+export function drawCardsRound(params) {
+  let mode = params.cardDrawMode || 'free';
+  const opts = Array.isArray(params.cardDrawMixOpts) ? params.cardDrawMixOpts.filter(Boolean) : [];
+  if (params.cardDrawMix && opts.length) mode = pick(opts);
+  let n;
+  if (mode === 'free') {
+    const lo = Math.max(1, Math.round(Number(params.cardDrawMin) || 1));
+    const hi = Math.max(lo, Math.round(Number(params.cardDrawMax) || lo));
+    n = rndInt(lo, hi);
+  } else {
+    n = Number(mode) || 1;
+  }
+  const deck = params.cardDrawDecks || 'both';
+  const pool = [];
+  if (deck === 'tarot' || deck === 'both') pool.push(...TAROT);
+  if (deck === 'lenormand' || deck === 'both') pool.push(...LENORMAND);
+  const local = pool.slice();
+  const out = [];
+  while (out.length < n && local.length) out.push(local.splice(Math.floor(Math.random() * local.length), 1)[0]);
+  return out.map((c) => ({ name: c.name, sub: c.sub || '', face: c.face || '' }));
+}
 
 /** TA 贴纸候选池：字卡库的贴纸卡 + Ta的表情库（media source 'ta-library'）。
     统一成 { mediaId, cardId }，命中「表情包概率」后随机抽一个发送。 */
@@ -204,6 +229,11 @@ export async function buildReply({ cards, params, history = [], incomingText = '
       steps.push({ kind: 'image', delayMs: delayFor(params), mediaId: m.id, cardIds: [] });
     }
 
+    /* ---- 发牌面：有概率独立附加一轮牌面（塔罗/雷诺曼，张数与混合方式按设置） ---- */
+    if (params.cardDrawEnabled && chance(Number(params.cardDrawPct) || 0)) {
+      steps.push({ kind: 'cards', delayMs: delayFor(params), cards: drawCardsRound(params) });
+    }
+
     /* ---- 撤回 + 可选补发 ---- */
     if (chance(params.recallPct)) {
       const recallDelay = 800 + rndInt(0, 1500);
@@ -295,6 +325,9 @@ export async function buildProactive({ cards, params, history = [], medias = [] 
       const m = pick(medias);
       steps.push({ kind: 'image', delayMs: delayFor(params), mediaId: m.id, cardIds: [], proactive: true });
     }
+  }
+  if (params.cardDrawEnabled && chance(Number(params.cardDrawPct) || 0)) {
+    steps.push({ kind: 'cards', delayMs: delayFor(params), cards: drawCardsRound(params), proactive: true });
   }
   if (chance(params.patPct)) steps.push({ kind: 'pat', delayMs: 1200, by: 'ta' });
   if (!state.callBusy && chance(Number(params.callPct) || 0)) {

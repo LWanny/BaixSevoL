@@ -330,6 +330,17 @@ export default async function pageChat(view) {
       content.appendChild(img);
     } else if (m.type === 'voice') {
       content.appendChild(audioEl(m.mediaId));
+    } else if (m.type === 'cards') {
+      /* 发牌面：一轮塔罗/雷诺曼牌面（图 + 牌名） */
+      content.classList.add('cards-msg');
+      const row = el('div', { class: 'cards-row' });
+      (m.cards || []).forEach((c) => {
+        row.appendChild(el('div', { class: 'card-it' }, [
+          c.face ? el('img', { src: c.face, alt: c.name, loading: 'lazy' }) : null,
+          el('div', { class: 'card-nm', text: c.name })
+        ]));
+      });
+      content.appendChild(row);
     } else if (m.type === 'gift') {
       /* 商城礼物：一份小小的礼物卡片 */
       const bg = m.bg || ['#fde8d8', '#f4c197'];

@@ -109,6 +109,8 @@ async function runSteps(steps) {
       m = await addMessage({ role: 'ta', type: 'voice', mediaId: s.mediaId });
     } else if (s.kind === 'image') {
       m = await addMessage({ role: 'ta', type: 'image', mediaId: s.mediaId });
+    } else if (s.kind === 'cards') {
+      m = await addMessage({ role: 'ta', type: 'cards', cards: s.cards || [] });
     } else if (s.kind === 'repost') {
       m = await addMessage({ role: 'ta', type: 'text', text: s.text, quoteId: null, repost: true });
     } else if (s.text) {
