@@ -139,12 +139,14 @@ export default async function pageCompose(view, params = {}) {
     const show = () => { layer.style.display = ''; open = true; };
     const hide = () => { layer.style.display = 'none'; open = false; };
 
-    let open = false, dragging = false, sx = 0, sy = 0;
+    let open = false, dragging = false, sx = 0, sy = 0, tapHandled = false;
+    const toggle = () => (open ? hide() : show());
+    const markTap = () => { tapHandled = true; setTimeout(() => { tapHandled = false; }, 500); };
 
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
     btn.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0) return;
-      btn.setPointerCapture(e.pointerId);
+      try { btn.setPointerCapture(e.pointerId); } catch {}
       sx = e.clientX; sy = e.clientY; dragging = false;
     });
     btn.addEventListener('pointermove', (e) => {
@@ -156,16 +158,19 @@ export default async function pageCompose(view, params = {}) {
       btn.style.left = pos.x + 'px';
       btn.style.top = pos.y + 'px';
     });
-    const finish = () => {
+    /* 个别手机 Safari 点按会丢失 pointerup：pointerup 即刻切换，
+       丢了由 click 兜底；拖动后抑制紧随的 click 防止来回切 */
+    btn.addEventListener('pointerup', () => {
       if (dragging) {
         try { localStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch {}
-      } else {
-        open ? hide() : show();                                  // 点一下看信，再点一下回信
+        markTap();
+        dragging = false;
+        return;
       }
-      dragging = false;
-    };
-    btn.addEventListener('pointerup', finish);
+      markTap(); toggle();
+    });
     btn.addEventListener('pointercancel', () => { dragging = false; });
+    btn.addEventListener('click', () => { if (!tapHandled) toggle(); });
 
     /* 浮层打开时点图标/浮层空白处都关闭；点信纸卡片不关闭 */
     layer.addEventListener('click', (e) => { if (e.target !== card) hide(); });
