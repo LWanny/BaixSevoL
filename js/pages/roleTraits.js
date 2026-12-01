@@ -21,8 +21,8 @@ export default async function pageRoleTraits(view) {
 
   wrap.appendChild(section('灵感拾取', el('div', { class: 'set-card' }, [
     rowToggle('允许拾取灵感', '关闭后 TA 不会再收你的话', 'inspirationEnabled', p.inspirationEnabled),
-    rowPct('每次可拾取概率', 'TA 在聊天/信件/朋友圈里捡走你一句话的概率', 'inspirationPct', p.inspirationPct),
-    rowPct('使用灵感概率', 'TA 生成回复时直接用拾取句的概率', 'inspirationUsePct', p.inspirationUsePct)
+    rowPct('每次可拾取概率', 'TA 每收到你一条聊天气泡，就有这个概率悄悄捡走它（只在消息里，信件/朋友圈不拾取）', 'inspirationPct', p.inspirationPct),
+    rowPct('使用灵感概率', 'TA 生成回复时有这个概率把拾取句当普通字卡用出来（参与拼接）', 'inspirationUsePct', p.inspirationUsePct)
   ])));
 
   wrap.appendChild(section('昵称 / 头像互动', el('div', { class: 'set-card' }, [

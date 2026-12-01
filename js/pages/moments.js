@@ -12,7 +12,6 @@ import { saveMedia, mediaURL, probeDuration } from '../media.js';
 import { sheet, actionSheet, confirmBox, toast } from '../ui.js';
 import { openMomentsManage } from '../momentManage.js';
 import { resolveSongUrl } from '../musicapi.js';
-import { maybePickInspiration } from '../inspiration.js';
 import {
   normalizeMoment, scheduleReactions, scheduleReplyBack, scheduleLikeBack,
   flushReactions, onMoments, offMoments
@@ -620,7 +619,6 @@ async function publish(opts = {}) {
         likes: [], comments: [], pending: {}
       };
       await put('moments', m);
-      if (text) maybePickInspiration({ text, source: 'moment', sourceId: m.id }).catch(() => {});
       await scheduleReactions(m);
       await paint();   // 局部重画代替整页 reload（避免闪屏与滚动丢失）
       toast('已发布，TA 会来看');

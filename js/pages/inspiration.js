@@ -29,7 +29,7 @@ function paint() {
   const page = el('div', { class: 'page', style: { padding: '12px 14px 30px' } });
 
   const hint = state.role.params?.inspirationEnabled
-    ? `TA 每次有 ${state.role.params.inspirationPct || 0}% 概率捡起你说的一句话，之后在聊天里有 ${state.role.params.inspirationUsePct || 0}% 概率直接用出来。`
+    ? `TA 收到你的一条聊天气泡，就有 ${state.role.params.inspirationPct || 0}% 概率悄悄捡起来；之后回复时有 ${state.role.params.inspirationUsePct || 0}% 概率把它当普通字卡用出来。只拾取消息里的内容，信件/朋友圈不拾取。`
     : '灵感拾取已在「角色设置」里关闭，TA 不会再收你的话。';
   page.appendChild(el('div', { class: 'hint', style: { marginBottom: '12px' }, text: hint }));
 

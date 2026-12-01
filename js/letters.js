@@ -9,8 +9,6 @@ import { state } from './state.js';
 import { uid, rndInt, chance, pick } from './util.js';
 import { eligible, drawCards, joinFragments, stickers, injectEmoji, randomKaomoji } from './engine.js';
 import { notify } from './notify.js';
-import { maybePickInspiration } from './inspiration.js';
-
 const bus = new EventTarget();
 export const on = (evt, fn) => bus.addEventListener(evt, fn);
 export const off = (evt, fn) => bus.removeEventListener(evt, fn);
@@ -29,9 +27,6 @@ export async function addLetter(letter) {
   );
   await put('letters', l);
   emit('letter', l);
-  if (l.dir === 'out' && l.text) {
-    maybePickInspiration({ text: l.text, source: 'letter', sourceId: l.id }).catch(() => {});
-  }
   if (l.dir === 'in') {
     await notify(state.role.name || 'TA', '给你寄来了一封信', 'mail-' + l.id);
   }

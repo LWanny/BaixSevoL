@@ -144,22 +144,23 @@ const DEFAULT_JOIN_SEPS = [
 
 /* ---------- 单条消息 ---------- */
 async function buildOne(pool, params) {
-  // 灵感分支：有概率直接用拾取到的句子作为回复
+  let usePool = pool;
+  // 灵感拾取：有概率把你说过的话当普通字卡用 —— 和字卡同权重混进抽卡池，参与拼接
   if (params.inspirationEnabled && chance(Number(params.inspirationUsePct) || 0)) {
     try {
-      const ins = await drawInspiration();
-      if (ins) return { text: ins.text, cardIds: [], inspirationId: ins.id };
+      const ins = await drawInspiration(false);
+      if (ins && ins.text) usePool = pool.concat([{ id: 'ins:' + ins.id, content: ins.text, weight: 1 }]);
     } catch (e) { /* 灵感表读失败时降级 */ }
   }
   const joined = chance(params.joinPct);
   const loJoin = Math.max(1, Math.round(Number(params.minJoin) || 1));
   const hiJoin = Math.max(loJoin, Math.round(Number(params.maxJoin) || loJoin));
   const n = joined ? rndInt(loJoin, hiJoin) : 1;
-  const drawn = drawCards(pool, n, params.pureRandom);
+  const drawn = drawCards(usePool, n, params.pureRandom);
   if (!drawn.length) return null;
   return {
     text: joinFragments(drawn.map((c) => c.content), params),
-    cardIds: drawn.map((c) => c.id)
+    cardIds: drawn.map((c) => c.id).filter((id) => !String(id).startsWith('ins:'))
   };
 }
 
