@@ -619,6 +619,14 @@ export default async function pageChat(view) {
         try { window.open(m.url, '_blank', 'noopener'); } catch (_) {}
       });
       content.appendChild(card);
+    } else if (Array.isArray(m.segs) && m.segs.length > 1 && Array.isArray(m.seps) && m.seps.length === m.segs.length - 1) {
+      /* 拼接字卡气泡：每张卡的文字下面画一条浅灰下划线 */
+      const line = el('span', { class: 'frag-line' });
+      m.segs.forEach((t, i) => {
+        if (i) line.appendChild(el('span', { class: 'frag-sep', text: m.seps[i - 1] }));
+        line.appendChild(el('span', { class: 'frag-u', text: t }));
+      });
+      content.appendChild(line);
     } else {
       content.appendChild(el('span', { text: m.text || '' }));
     }

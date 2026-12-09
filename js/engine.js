@@ -98,12 +98,10 @@ export function drawCards(pool, n, pureRandom = false) {
 
 /* ---------- 拼接 ---------- */
 
-/** 把碎片拼成一句。
-    - joinRandomSep 开启：从 joinSepList 里 enabled=true 的符号随机抽一个；
-      但如果前一段已经以标点结尾，就不再插标点（只插空格或换行）。
-    - 关闭：固定用一个空格。
-    符号库如果全 disabled，则降级用空格。 */
-export function joinFragments(parts, params = {}) {
+/** 把碎片拼成一句（同规则版本，额外记录每个拼接边界实际用的分隔符）。
+    返回 { text, segs, seps }：segs = 实际使用的片段（trim 后）、
+    seps[i] = segs[i] 与 segs[i+1] 之间的分隔符 → 聊天渲染字卡下划线用。 */
+export function joinFragmentsTracked(parts, params = {}) {
   const list = params.joinSepList || DEFAULT_JOIN_SEPS;
   const enabledSeps = list.filter((s) => s.enabled);
   const random = !!params.joinRandomSep;
@@ -113,11 +111,13 @@ export function joinFragments(parts, params = {}) {
     return enabledSeps[Math.floor(Math.random() * enabledSeps.length)].c;
   }
 
+  const segs = [];
+  const seps = [];
   let s = '';
   for (const p of parts) {
     const t = String(p || '').trim();
     if (!t) continue;
-    if (!s) { s = t; continue; }
+    if (!s) { s = t; segs.push(t); continue; }
 
     let sep = pickSep();
 
@@ -127,8 +127,15 @@ export function joinFragments(parts, params = {}) {
     }
 
     s += sep + t;
+    seps.push(sep);
+    segs.push(t);
   }
-  return s;
+  return { text: s, segs, seps };
+}
+
+/** 拼接（只要最终文本时用这个） */
+export function joinFragments(parts, params = {}) {
+  return joinFragmentsTracked(parts, params).text;
 }
 
 /** state.js 里默认的拼接符号库（供 params 为空时回退用） */
@@ -158,8 +165,17 @@ async function buildOne(pool, params) {
   const n = joined ? rndInt(loJoin, hiJoin) : 1;
   const drawn = drawCards(usePool, n, params.pureRandom);
   if (!drawn.length) return null;
+  /* 表情：整条消息一次判定，命中则随机挑一个片段注入 1~3 个表情（片段内注入，保下划线对齐） */
+  const parts = drawn.map((c) => c.content);
+  if (chance(Number(params.emojiPct) || 0)) {
+    const i = rndInt(0, parts.length - 1);
+    parts[i] = injectEmoji(parts[i], 100);
+  }
+  const built = joinFragmentsTracked(parts, params);
   return {
-    text: joinFragments(drawn.map((c) => c.content), params),
+    text: built.text,
+    segs: built.segs,
+    seps: built.seps,
     cardIds: drawn.map((c) => c.id).filter((id) => !String(id).startsWith('ins:'))
   };
 }
@@ -197,14 +213,22 @@ export async function buildReply({ cards, params, history = [], incomingText = '
     const one = await buildOne(textPool, params);
     if (!one) break;
 
-    /* ---- 随机位置注入 emoji / 句尾附加颜文字 ---- */
+    /* ---- 句尾附加颜文字（同步到末尾片段，保下划线对齐） ---- */
     let text = one.text;
-    text = injectEmoji(text, Number(params.emojiPct) || 0);
-    if (chance(Number(params.kaomojiPct) || 0)) text += ' ' + randomKaomoji();
+    let segs = one.segs, seps = one.seps;
+    if (chance(Number(params.kaomojiPct) || 0)) {
+      const km = randomKaomoji();
+      text += ' ' + km;
+      if (segs && segs.length) {
+        segs = segs.slice();
+        segs[segs.length - 1] += ' ' + km;
+      }
+    }
 
     const cardIds = one.cardIds.slice();
 
     const step = { kind: 'message', delayMs: delayFor(params), text, cardIds };
+    if (segs && segs.length > 1) { step.segs = segs; step.seps = seps; }   // 多张拼接才带片段（渲染下划线）
 
     // 引用历史消息
     if (chance(params.quotePct)) {
@@ -309,9 +333,18 @@ export async function buildProactive({ cards, params, history = [], medias = [] 
     const one = await buildOne(textPool, params);
     if (!one) break;
     let text = one.text;
-    text = injectEmoji(text, Number(params.emojiPct) || 0);
-    if (chance(Number(params.kaomojiPct) || 0)) text += ' ' + randomKaomoji();
-    steps.push({ kind: 'message', delayMs: i === 0 ? 0 : delayFor(params), text, cardIds: one.cardIds, proactive: true });
+    let segs = one.segs, seps = one.seps;
+    if (chance(Number(params.kaomojiPct) || 0)) {
+      const km = randomKaomoji();
+      text += ' ' + km;
+      if (segs && segs.length) {
+        segs = segs.slice();
+        segs[segs.length - 1] += ' ' + km;
+      }
+    }
+    const pstep = { kind: 'message', delayMs: i === 0 ? 0 : delayFor(params), text, cardIds: one.cardIds, proactive: true };
+    if (segs && segs.length > 1) { pstep.segs = segs; pstep.seps = seps; }
+    steps.push(pstep);
 
     /* ---- 独立附加（不计入条数上限） ---- */
     if (stkPool.length && chance(Number(params.stickerPct) || 0)) {

@@ -114,7 +114,8 @@ async function runSteps(steps) {
     } else if (s.kind === 'repost') {
       m = await addMessage({ role: 'ta', type: 'text', text: s.text, quoteId: null, repost: true });
     } else if (s.text) {
-      m = await addMessage({ role: 'ta', type: 'text', text: s.text, quoteId: s.quoteId || null });
+      m = await addMessage({ role: 'ta', type: 'text', text: s.text, quoteId: s.quoteId || null,
+        segs: s.segs || null, seps: s.seps || null });   // 拼接字卡的片段与分隔符（渲染下划线用）
     }
     if (m) created.set(i, m.id);
     await bumpCounts(s.cardIds);
