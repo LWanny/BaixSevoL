@@ -165,11 +165,13 @@ async function buildOne(pool, params) {
   const n = joined ? rndInt(loJoin, hiJoin) : 1;
   const drawn = drawCards(usePool, n, params.pureRandom);
   if (!drawn.length) return null;
-  /* 表情：整条消息一次判定，命中则随机挑一个片段注入 1~3 个表情（片段内注入，保下划线对齐） */
+  /* 表情：整条消息一次判定，命中则随机挑一个片段，在片段末尾追加 1~3 个 emoji（不再插进文字中间） */
   const parts = drawn.map((c) => c.content);
   if (chance(Number(params.emojiPct) || 0)) {
     const i = rndInt(0, parts.length - 1);
-    parts[i] = injectEmoji(parts[i], 100);
+    let tail = '';
+    for (let j = 0, nn = rndInt(1, 3); j < nn; j++) tail += pick(EMOJI);
+    parts[i] += tail;
   }
   const built = joinFragmentsTracked(parts, params);
   return {
