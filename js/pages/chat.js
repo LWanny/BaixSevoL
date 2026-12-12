@@ -1215,11 +1215,15 @@ export default async function pageChat(view) {
     };
     if (pastAsks.length) {
       pastAsks.forEach((x) => {
+        const typeLabel = x.askType === 'text' ? '文字题' : x.askType === 'multi' ? '多选题' : '单选题';
         const choice = x.askType === 'text'
           ? ((x.askCardsText || []).join('、') || '未回答')
           : ((x.askAnswer || []).join('、') || (x.askIgnored ? '没有回答' : '未回答'));
         histList.appendChild(el('div', { class: 'ask-history-item' }, [
-          el('div', { class: 'ask-history-date', text: fmtAskTs(x.ts) }),
+          el('div', { class: 'ask-history-meta' }, [
+            el('span', { class: 'ask-history-type', text: typeLabel }),
+            el('span', { class: 'ask-history-date', text: fmtAskTs(x.ts) })
+          ]),
           el('div', { class: 'ask-history-q', text: x.text || '' }),
           el('div', { class: 'ask-history-a', text: `TA：${choice}` })
         ]));
