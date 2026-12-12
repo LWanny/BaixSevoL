@@ -3326,3 +3326,14 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 .frag-line { display: inline; line-height: 1.9; }
 .frag-u { border-bottom: 1px solid rgba(0, 0, 0, 0.18); padding-bottom: 1px; }
 .frag-sep { white-space: pre-wrap; }
+
+/* 问问TA · 历史消息折叠列表 */
+.ask-history-head { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; background: #f6f6f4; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; }
+.ask-history-head .ask-history-arr { color: #999; transition: transform 0.18s; }
+.ask-history-head.open .ask-history-arr { transform: rotate(90deg); }
+.ask-history-list { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
+.ask-history-item { padding: 10px 12px; background: #fafafa; border: 1px solid #ececec; border-radius: 10px; }
+.ask-history-date { font-size: 11px; color: #999; margin-bottom: 4px; }
+.ask-history-q { font-size: 13px; color: #222; line-height: 1.5; word-break: break-word; }
+.ask-history-a { font-size: 12px; color: #666; margin-top: 4px; line-height: 1.5; }
+.ask-history-empty { padding: 10px 12px; font-size: 12px; color: #999; background: #fafafa; border-radius: 10px; text-align: center; }

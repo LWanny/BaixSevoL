@@ -1205,6 +1205,46 @@ export default async function pageChat(view) {
       delayCustom
     ]));
 
+    /* ---- 历史消息：过往问过的问题和 TA 的选择（点击展开/收起） ---- */
+    const pastAsks = messages.filter((x) => x.type === 'ask').sort((a, b) => b.ts - a.ts);
+    const histList = el('div', { class: 'ask-history-list', style: { display: 'none' } });
+    const p2 = (n) => String(n).padStart(2, '0');
+    const fmtAskTs = (ts) => {
+      const d = new Date(ts);
+      return `${d.getFullYear()}/${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    };
+    if (pastAsks.length) {
+      pastAsks.forEach((x) => {
+        const choice = x.askType === 'text'
+          ? ((x.askCardsText || []).join('、') || '未回答')
+          : ((x.askAnswer || []).join('、') || (x.askIgnored ? '没有回答' : '未回答'));
+        histList.appendChild(el('div', { class: 'ask-history-item' }, [
+          el('div', { class: 'ask-history-date', text: fmtAskTs(x.ts) }),
+          el('div', { class: 'ask-history-q', text: x.text || '' }),
+          el('div', { class: 'ask-history-a', text: `TA：${choice}` })
+        ]));
+      });
+    } else {
+      histList.appendChild(el('div', { class: 'ask-history-empty', text: '还没有提问记录' }));
+    }
+    const histHead = el('div', { class: 'ask-history-head' }, [
+      el('span', { text: `历史消息（${pastAsks.length}）` }),
+      el('span', { class: 'ask-history-arr', text: '›' })
+    ]);
+    histHead.addEventListener('click', () => {
+      const open = histList.style.display === 'none';
+      histList.style.display = open ? '' : 'none';
+      histHead.classList.toggle('open', open);
+    });
+    node.appendChild(el('div', { class: 'ask-field' }, [
+      el('div', { class: 'ask-lb', style: { display: 'inline-flex', gap: '8px' } }, [
+        el('span', { text: '历史消息' }),
+        el('span', { class: 'ask-sub inline', text: '过往的问题和 TA 选了什么' })
+      ]),
+      histHead,
+      histList
+    ]));
+
     /* ---- 题型联动 ---- */
     function syncType() {
       const isText = type === 'text';
