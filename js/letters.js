@@ -7,7 +7,7 @@
 import { put, del, all, kvGet, kvSet } from './store.js';
 import { state } from './state.js';
 import { uid, rndInt, chance, pick } from './util.js';
-import { eligible, drawCards, joinFragments, stickers, injectEmoji, randomKaomoji } from './engine.js';
+import { eligible, drawCards, joinFragmentsTracked, stickers, randomKaomoji, EMOJI } from './engine.js';
 import { notify } from './notify.js';
 const bus = new EventTarget();
 export const on = (evt, fn) => bus.addEventListener(evt, fn);
@@ -86,7 +86,13 @@ async function compose(cards, n) {
   if (!pool.length) return null;
   const drawn = drawCards(pool, Math.max(1, n), p.pureRandom);
   if (!drawn.length) return null;
-  return { text: joinFragments(drawn.map((c) => c.content)), cardIds: drawn.map((c) => c.id) };
+  const built = joinFragmentsTracked(drawn.map((c) => c.content), {});
+  return { text: built.text, segs: built.segs, seps: built.seps, cardIds: drawn.map((c) => c.id) };
+}
+
+/** 用记录的分隔符把片段拼回原文（segs/seps 对齐时 text === 拼回结果） */
+function rebuildFromSegs(segs, seps) {
+  return segs.map((t, i) => (i ? (seps[i - 1] || ' ') + t : t)).join('');
 }
 
 /** 条数钳位到 [1,999]，保持与引擎一致 */
@@ -120,10 +126,21 @@ async function deliverIncoming({ proactive, lo, hi }) {
   const composed = await compose(cards, rndInt(lo, hi));
   if (!composed) return false;
 
-  /* ---- 来信内容附加 ---- */
+  /* ---- 来信内容附加（emoji/颜文字都落在片段上，保下划线对齐） ---- */
   let text = composed.text;
-  if (p.letterEmojiEnabled) text = injectEmoji(text, p.letterEmojiPct);
-  if (p.letterKaomojiEnabled && chance(Number(p.letterKaomojiPct) || 0)) text += ' ' + randomKaomoji();
+  let segs = (Array.isArray(composed.segs) && composed.segs.length > 1) ? composed.segs.slice() : null;
+  const seps = composed.seps;
+  if (p.letterEmojiEnabled && chance(Number(p.letterEmojiPct) || 0)) {
+    let tail = '';
+    for (let j = 0, n = rndInt(1, 3); j < n; j++) tail += pick(EMOJI);
+    if (segs) { const i = rndInt(0, segs.length - 1); segs[i] += tail; text = rebuildFromSegs(segs, seps); }
+    else text += tail;
+  }
+  if (p.letterKaomojiEnabled && chance(Number(p.letterKaomojiPct) || 0)) {
+    const km = ' ' + randomKaomoji();
+    text += km;
+    if (segs) segs[segs.length - 1] += km;
+  }
   const images = [];
   const stickerPool = stickers(cards);
   let extraCardIds = [];
@@ -149,6 +166,7 @@ async function deliverIncoming({ proactive, lo, hi }) {
   await addLetter({
     dir: 'in', from: 'ta',
     text, images,
+    segs: segs || null, seps: segs ? seps : null,   // 拼接片段（信纸渲染字卡下划线用）
     cardIds: [...composed.cardIds, ...extraCardIds],
     proactive: !!proactive
   });

@@ -64,9 +64,24 @@ export default async function pageLetter(view, params) {
   const paper = el('div', { class: 'letter-paper' });
   await paintPaper(paper, paperId);
 
+  /** 信正文：TA 来信为拼接字卡时，每张卡的文字下画浅灰下划线 */
+  function letterBody(letter) {
+    if (!letter.text) return null;
+    if (Array.isArray(letter.segs) && letter.segs.length > 1 &&
+        Array.isArray(letter.seps) && letter.seps.length === letter.segs.length - 1) {
+      const line = el('span', { class: 'frag-line' });
+      letter.segs.forEach((t, i) => {
+        if (i) line.appendChild(el('span', { class: 'frag-sep', text: letter.seps[i - 1] }));
+        line.appendChild(el('span', { class: 'frag-u', text: t }));
+      });
+      return el('div', { class: 'letter-body' }, [line]);
+    }
+    return el('div', { class: 'letter-body', text: letter.text });
+  }
+
   const content = el('div', { class: 'letter-content' }, [
     el('div', { class: 'letter-to', text: toName }),
-    letter.text ? el('div', { class: 'letter-body', text: letter.text }) : null,
+    letterBody(letter),
     ...(letter.images || []).map((mid) => {
       const img = el('img', { alt: '图片' });
       mediaURL(mid).then((u) => { if (u) img.src = u; });
