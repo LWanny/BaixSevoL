@@ -243,7 +243,7 @@ export default async function pageChat(view) {
   view.appendChild(scroll);
   /* 引用预览条（输入栏上方） */
   const quoteStrip = el('div', { class: 'quote-strip', style: { display: 'none' } });
-  view.insertBefore(quoteStrip, inputBar.bar);
+  view.appendChild(quoteStrip);
   view.appendChild(inputBar.bar);
   /* 多选操作条（多选时替换输入栏） */
   const multiBar = el('div', { class: 'multi-bar', style: { display: 'none' } });
