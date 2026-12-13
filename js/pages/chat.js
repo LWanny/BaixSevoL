@@ -432,13 +432,13 @@ export default async function pageChat(view) {
       im.src = url;
     });
   }
-  const canvasBlobURL = (c) => new Promise((res, rej) => c.toBlob((b) => b ? res(URL.createObjectURL(b)) : rej(new Error('toBlob')), 'image/png'));
+  const canvasBlobURL = (c) => new Promise((res, rej) => c.toBlob((b) => b ? res({ url: URL.createObjectURL(b), blob: b }) : rej(new Error('toBlob')), 'image/png'));
 
   async function shotSelected() {
     const list = messages.filter((x) => selIds.has(x.id) && x.role !== 'sys' && x.state !== 'recalled');
     if (!list.length) { toast('先勾选要截屏的消息'); return; }
-    const url = await renderChatShot(list);
-    openShotPreview(url);
+    const { url, blob } = await renderChatShot(list);
+    openShotPreview(url, blob);
   }
 
   async function renderChatShot(list) {
@@ -529,13 +529,17 @@ export default async function pageChat(view) {
     return await canvasBlobURL(c);
   }
 
-  function openShotPreview(url) {
+  function openShotPreview(url, blob) {
     const node = el('div', { class: 'shot-wrap' }, [
       el('img', { class: 'shot-img', src: url, alt: '聊天截图' }),
       el('div', { class: 'shot-ops' }, [
         el('button', { class: 'btn primary', text: '保存图片', onclick: async () => {
-          try { await downloadBlob(url, `聊天记录截图-${Date.now()}.png`); toast('已保存'); }
-          catch { toast('保存失败'); }
+          try { await downloadBlob(blob, `聊天记录截图-${Date.now()}.png`); toast('已保存'); }
+          catch {
+            /* 个别 iOS 对 blob 下载支持差：退化为新页打开，长按图片保存 */
+            try { window.open(url, '_blank', 'noopener'); toast('已在新页面打开，长按图片可保存'); }
+            catch { toast('保存失败'); }
+          }
         } })
       ])
     ]);
