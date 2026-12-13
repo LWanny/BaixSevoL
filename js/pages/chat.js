@@ -11,7 +11,7 @@ import { mediaURL, saveMedia, audioEl, probeDuration, delMedia } from '../media.
 import { sheet, actionSheet, confirmBox, toast, alertBox } from '../ui.js';
 import { openCallMenu, callHistory } from '../call.js';
 import { openBulkImport } from '../bulkimport.js';
-import { taPostChatShot } from '../momentShot.js';
+import { taPostChatShot, wrapText, roundRect, loadImage, FONT as MS_FONT } from '../momentShot.js';
 import * as sched from '../scheduler.js';
 import { buyWishForTa } from '../shopcore.js';
 import { state as S } from '../state.js';
@@ -241,7 +241,13 @@ export default async function pageChat(view) {
   const scroll = el('div', { class: 'chat-scroll', id: 'chat-scroll' });
   const inputBar = buildInputBar();
   view.appendChild(scroll);
+  /* 引用预览条（输入栏上方） */
+  const quoteStrip = el('div', { class: 'quote-strip', style: { display: 'none' } });
+  view.insertBefore(quoteStrip, inputBar.bar);
   view.appendChild(inputBar.bar);
+  /* 多选操作条（多选时替换输入栏） */
+  const multiBar = el('div', { class: 'multi-bar', style: { display: 'none' } });
+  view.appendChild(multiBar);
 
   const typingLabel = el('span', { class: 'typing-l' });
   const typingPy = el('span', { class: 'typing-py' });   // 拟真打字机：逐音节弹出的拼音
@@ -251,6 +257,273 @@ export default async function pageChat(view) {
      不过滤的话会渲染成空白气泡（在「通牌」页里看它们） */
   let messages = (await all('messages')).filter((m) => m.type !== 'tong').sort((a, b) => a.ts - b.ts);
   const byId = new Map(messages.map((m) => [m.id, m]));
+
+  /* ---------------- 气泡操作（单击浮层 / 多选 / 截屏 / 收藏） ---------------- */
+  let multiMode = false;
+  const selIds = new Set();
+  let menuLayer = null;
+  let mbCount = null;
+  const TYPE_LABEL = { image: '[图片]', sticker: '[表情]', voice: '[语音]', dice: '[骰子]', graffiti: '[涂鸦]', link: '[链接]', transfer: '[转账]', packet: '[红包]', call: '[通话]' };
+  const msgSnippet = (m) => (m.text || '').trim() || TYPE_LABEL[m.type] || '[消息]';
+
+  /* 引用预览条 */
+  function paintQuoteStrip() {
+    quoteStrip.innerHTML = '';
+    if (!pendingQuote) { quoteStrip.style.display = 'none'; return; }
+    quoteStrip.style.display = '';
+    quoteStrip.appendChild(el('div', { class: 'qs-in' }, [
+      el('div', { class: 'qs-main' }, [
+        el('span', { class: 'qs-name', text: (pendingQuote.role === 'me' ? (state.role.chatNicknameMe || '我') : (state.role.name || 'TA')) + '：' }),
+        el('span', { class: 'qs-text', text: msgSnippet(pendingQuote) })
+      ]),
+      el('button', { class: 'qs-x', text: '×', onclick: () => { pendingQuote = null; paintQuoteStrip(); } })
+    ]));
+  }
+
+  /* 单击气泡 → 气泡上方浮层操作栏 */
+  function closeMenuLayer() { if (menuLayer) { menuLayer.remove(); menuLayer = null; } }
+  function openBubbleMenu(m, anchor) {
+    if (m.role === 'sys' || m.state === 'recalled' || multiMode) return;
+    closeMenuLayer();
+    const items = [];
+    if (m.type === 'text' || m.type === 'pinyin') items.push(['copy', '复制']);
+    items.push(['quote', '引用'], ['multi', '多选'], ['fav', '收藏'], ['del', '删除']);
+    const bar = el('div', { class: 'msg-menu' });
+    items.forEach(([k, label]) => bar.appendChild(el('div', {
+      class: 'msg-menu-it' + (k === 'del' ? ' danger' : ''), text: label,
+      onclick: (e) => { e.stopPropagation(); closeMenuLayer(); actMsg(k, m); }
+    })));
+    const mask = el('div', { class: 'msg-menu-mask', onclick: closeMenuLayer });
+    menuLayer = el('div', { class: 'msg-menu-layer' }, [mask, bar]);
+    view.appendChild(menuLayer);
+    requestAnimationFrame(() => {
+      const br = anchor.getBoundingClientRect();
+      const barR = bar.getBoundingClientRect();
+      let top = br.top - barR.height - 6;
+      if (top < 58) top = br.bottom + 6;
+      let left = (m.role === 'me') ? br.right - barR.width : br.left;
+      left = Math.max(10, Math.min(left, window.innerWidth - barR.width - 10));
+      bar.style.top = top + 'px';
+      bar.style.left = left + 'px';
+    });
+  }
+
+  async function actMsg(k, m) {
+    if (k === 'copy') {
+      try { await navigator.clipboard.writeText(m.text || ''); toast('已复制'); } catch { toast('复制失败'); }
+    } else if (k === 'quote') {
+      pendingQuote = m; paintQuoteStrip(); inputBar.text.focus();
+    } else if (k === 'multi') {
+      enterMulti([m.id]);
+    } else if (k === 'fav') {
+      await favMessages([m]);
+    } else if (k === 'del') {
+      const yes = await confirmBox({ title: '删除消息', text: '删除这条消息？', okText: '删除', danger: true });
+      if (!yes) return;
+      await removeMessages([m.id]);
+    }
+  }
+
+  /* 收藏到收藏软件（favorites 表） */
+  async function favMessages(list) {
+    const arr = list.filter((x) => x.role !== 'sys' && x.state !== 'recalled');
+    if (!arr.length) { toast('没有可收藏的消息'); return; }
+    for (const x of arr) {
+      await put('favorites', {
+        id: uid(), owner: 'me',
+        title: x.role === 'me' ? (state.role.chatNicknameMe || '我') : (state.role.name || 'TA'),
+        content: msgSnippet(x),
+        source: '聊天', ts: Date.now()
+      });
+    }
+    toast(arr.length > 1 ? `已收藏 ${arr.length} 条` : '已收藏');
+  }
+
+  async function removeMessages(ids) {
+    const { del } = await import('../store.js');
+    for (const id of ids) await del('messages', id);
+    messages = messages.filter((x) => !ids.includes(x.id));
+    ids.forEach((id) => byId.delete(id));
+    rerenderAll();
+  }
+
+  /* 多选模式 */
+  function buildMultiBar() {
+    mbCount = el('span', { class: 'mb-count', text: '已选 0' });
+    multiBar.appendChild(el('button', { class: 'mb-cancel', text: '取消', onclick: exitMulti }));
+    multiBar.appendChild(mbCount);
+    multiBar.appendChild(el('div', { class: 'mb-ops' }, [
+      el('button', { class: 'mb-op mb-shot', text: '截屏', onclick: () => shotSelected().catch(() => toast('截图生成失败')) }),
+      el('button', { class: 'mb-op mb-fav', text: '收藏', onclick: async () => {
+        if (!selIds.size) { toast('先勾选消息'); return; }
+        await favMessages(messages.filter((x) => selIds.has(x.id)));
+        exitMulti();
+      } }),
+      el('button', { class: 'mb-op mb-del danger', text: '删除', onclick: async () => {
+        if (!selIds.size) { toast('先勾选消息'); return; }
+        const n = selIds.size;
+        const yes = await confirmBox({ title: '删除消息', text: `删除选中的 ${n} 条消息？`, okText: '删除', danger: true });
+        if (!yes) return;
+        await removeMessages([...selIds]);
+        toast(`已删除 ${n} 条`);
+        exitMulti();
+      } })
+    ]));
+  }
+  buildMultiBar();
+
+  function enterMulti(initial = []) {
+    multiMode = true;
+    selIds.clear();
+    initial.forEach((id) => selIds.add(id));
+    closeMenuLayer();
+    rerenderAll();
+    inputBar.bar.style.display = 'none';
+    quoteStrip.style.display = 'none';
+    multiBar.style.display = '';
+    updateMultiBar();
+  }
+  function exitMulti() {
+    multiMode = false;
+    selIds.clear();
+    rerenderAll();
+    multiBar.style.display = 'none';
+    inputBar.bar.style.display = '';
+    if (pendingQuote) paintQuoteStrip();
+  }
+  function toggleSel(id, cb) {
+    if (selIds.has(id)) { selIds.delete(id); cb.classList.remove('on'); }
+    else { selIds.add(id); cb.classList.add('on'); }
+    updateMultiBar();
+  }
+  function updateMultiBar() {
+    if (mbCount) mbCount.textContent = `已选 ${selIds.size}`;
+    ['mb-shot', 'mb-fav', 'mb-del'].forEach((c) => {
+      const b = multiBar.querySelector('.' + c);
+      if (b) b.classList.toggle('dim', selIds.size === 0);
+    });
+  }
+
+  /* 截屏：把勾选的消息画成一张图（只含勾选内容） */
+  function loadImgFor(url) {
+    return new Promise((res) => {
+      if (!url) { res(null); return; }
+      const im = new Image();
+      if (/^https?:/i.test(url)) im.crossOrigin = 'anonymous';
+      im.onload = () => res(im);
+      im.onerror = () => res(null);
+      im.src = url;
+    });
+  }
+  const canvasBlobURL = (c) => new Promise((res, rej) => c.toBlob((b) => b ? res(URL.createObjectURL(b)) : rej(new Error('toBlob')), 'image/png'));
+
+  async function shotSelected() {
+    const list = messages.filter((x) => selIds.has(x.id) && x.role !== 'sys' && x.state !== 'recalled');
+    if (!list.length) { toast('先勾选要截屏的消息'); return; }
+    const url = await renderChatShot(list);
+    openShotPreview(url);
+  }
+
+  async function renderChatShot(list) {
+    const S = 2;
+    const W = 750;
+    const GAP = 24, PAD = 32, MAXW = Math.round(W * 0.62);
+    const LH = 42, padX = 24, padY = 20, R = 24;
+
+    const measure = document.createElement('canvas').getContext('2d');
+    const F = `${15 * S}px ${MS_FONT}`;
+    measure.font = F;
+
+    /* 预载图片（外部链接失败时画占位框） */
+    const imgs = new Map();
+    for (const m of list) if (m.mediaId) {
+      imgs.set(m.id, await loadImgFor(await mediaURL(m.mediaId)));
+    }
+
+    /* 布局 */
+    const p2 = (n) => String(n).padStart(2, '0');
+    const fmtT = (ts) => { const d = new Date(ts); return `${d.getFullYear()}/${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+    const blocks = [];
+    let lastTs = 0, lastDay = '';
+    for (const m of list) {
+      const day = new Date(m.ts).toDateString();
+      if (!lastTs || day !== lastDay || m.ts - lastTs > 5 * 60 * 1000) blocks.push({ kind: 'time', text: fmtT(m.ts), h: 60 });
+      lastTs = m.ts; lastDay = day;
+      const mine = m.role === 'me';
+      if (m.type === 'image' || m.type === 'graffiti') {
+        const im = imgs.get(m.id);
+        const w = Math.min(440, MAXW);
+        const h = im ? Math.max(80, Math.round(w * im.height / im.width)) : 280;
+        blocks.push({ kind: 'img', mine, im, w, h });
+      } else if (m.type === 'sticker') {
+        blocks.push({ kind: 'sticker', mine, im: imgs.get(m.id), w: 220, h: 220 });
+      } else {
+        const lines = wrapText(measure, msgSnippet(m), MAXW - padX * 2);
+        const tw = Math.max(...lines.map((l) => measure.measureText(l).width));
+        blocks.push({ kind: 'text', mine, lines, bw: Math.min(MAXW, Math.round(tw + padX * 2)), bh: lines.length * LH + padY * 2 });
+      }
+    }
+    const HEAD = 128;
+    const totalH = HEAD + blocks.reduce((s, b) => s + (b.bh || b.h) + GAP, 0) + 40;
+
+    const c = document.createElement('canvas');
+    c.width = W; c.height = totalH;
+    const g = c.getContext('2d');
+    g.fillStyle = '#f2f2f0'; g.fillRect(0, 0, W, totalH);
+    g.fillStyle = '#e9e9e6'; g.fillRect(0, 0, W, HEAD - 16);
+    g.fillStyle = '#26262b'; g.font = `600 ${16 * S}px ${MS_FONT}`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(`${state.role.name || 'TA'} · 聊天记录`, W / 2, (HEAD - 16) / 2);
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = F;
+
+    let y = HEAD;
+    for (const b of blocks) {
+      const bw = b.bw || b.w;
+      const bh = b.bh || b.h;
+      if (b.kind === 'time') {
+        g.fillStyle = '#b0b0ab'; g.font = `24px ${MS_FONT}`; g.textAlign = 'center';
+        g.fillText(b.text, W / 2, y + b.h / 2);
+        g.textAlign = 'left'; g.font = F;
+      } else {
+        const left = b.mine ? W - PAD - bw : PAD;
+        if (b.kind === 'text') {
+          g.fillStyle = b.mine ? '#34343a' : '#ffffff';
+          roundRect(g, left, y, bw, bh, R); g.fill();
+          g.fillStyle = b.mine ? '#ffffff' : '#1e1e22';
+          b.lines.forEach((ln, i) => g.fillText(ln, left + padX, y + padY + LH * i + LH - 12));
+        } else if (b.kind === 'sticker') {
+          if (b.im) g.drawImage(b.im, left, y, bw, bh);
+          else { g.fillStyle = '#ececea'; roundRect(g, left, y, bw, bh, R); g.fill(); }
+        } else {
+          if (b.im) {
+            g.fillStyle = '#e6e6e3'; roundRect(g, left, y, bw, bh, R); g.fill();
+            g.save(); roundRect(g, left, y, bw, bh, R); g.clip();
+            g.drawImage(b.im, left, y, bw, bh); g.restore();
+          } else {
+            g.fillStyle = '#ececea'; roundRect(g, left, y, bw, bh, R); g.fill();
+            g.fillStyle = '#9a9a95'; g.font = `24px ${MS_FONT}`; g.textAlign = 'center';
+            g.fillText('[图片]', left + bw / 2, y + bh / 2);
+            g.textAlign = 'left'; g.font = F;
+          }
+        }
+      }
+      y += bh + GAP;
+    }
+    return await canvasBlobURL(c);
+  }
+
+  function openShotPreview(url) {
+    const node = el('div', { class: 'shot-wrap' }, [
+      el('img', { class: 'shot-img', src: url, alt: '聊天截图' }),
+      el('div', { class: 'shot-ops' }, [
+        el('button', { class: 'btn primary', text: '保存图片', onclick: async () => {
+          try { await downloadBlob(url, `聊天记录截图-${Date.now()}.png`); toast('已保存'); }
+          catch { toast('保存失败'); }
+        } })
+      ])
+    ]);
+    sheet({ title: '聊天截图', node });
+  }
 
   /* 时间分隔：首条 / 跨天 / 间隔超过 5 分钟时插入（参考图 2） */
   function needsDivider(prev, m) {
@@ -293,7 +566,22 @@ export default async function pageChat(view) {
     return av;
   }
 
+  /* 多选模式给行加勾选圈；普通模式原样渲染 */
   function msgNode(m) {
+    const node = bubbleNode(m);
+    if (multiMode && m.role !== 'sys' && m.state !== 'recalled') {
+      const mine = m.role === 'me';
+      node.classList.add('selecting');
+      const cb = el('span', { class: 'msg-check' + (selIds.has(m.id) ? ' on' : '') });
+      if (mine) node.appendChild(cb); else node.insertBefore(cb, node.firstChild);
+      const ct = node.querySelector('.content');
+      if (ct) ct.style.pointerEvents = 'none';
+      node.onclick = (e) => { e.stopPropagation(); toggleSel(m.id, cb); };
+    }
+    return node;
+  }
+
+  function bubbleNode(m) {
     if (m.role === 'sys') return el('div', { class: 'sys', dataset: { id: m.id } }, [m.text]);
     const mine = m.role === 'me';
     const body = el('div', { class: 'body' });
@@ -637,6 +925,14 @@ export default async function pageChat(view) {
       mine && stateLabel(m) ? el('span', { text: stateLabel(m) }) : null
     ]);
 
+    /* 文字气泡：单击弹出操作浮层（引用/复制/多选/收藏/删除） */
+    if (m.type === 'text') {
+      content.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!multiMode) openBubbleMenu(m, content);
+      });
+    }
+
     body.appendChild(el('div', { class: 'bub ' + (mine ? 'me' : 'ta') }, [content, meta]));
 
     const node = el('div', { class: 'msg ' + (mine ? 'me' : 'ta'), dataset: { id: m.id } }, [avNode(mine), body]);
@@ -779,7 +1075,8 @@ export default async function pageChat(view) {
     if (!t) return;
     inputBar.text.value = '';
     inputBar.sync();
-    const m = await sched.addMessage({ role: 'me', type: 'text', text: t });
+    const m = await sched.addMessage({ role: 'me', type: 'text', text: t, quoteId: pendingQuote ? pendingQuote.id : null });
+    pendingQuote = null; paintQuoteStrip();
     await sched.replyTo(m);
   }
 
@@ -790,12 +1087,14 @@ export default async function pageChat(view) {
     let out;
     try { out = await compressImage(file, 1080); } catch { out = { blob: file, w: 0, h: 0 }; }
     const id = await saveMedia(out.blob, { type: 'image', w: out.w, h: out.h, source: 'me' });
-    const m = await sched.addMessage({ role: 'me', type: 'image', mediaId: id });
+    const m = await sched.addMessage({ role: 'me', type: 'image', mediaId: id, quoteId: pendingQuote ? pendingQuote.id : null });
+    pendingQuote = null; paintQuoteStrip();
     await sched.replyTo(m);
   }
 
   async function sendSticker(mediaId) {
-    const m = await sched.addMessage({ role: 'me', type: 'sticker', mediaId });
+    const m = await sched.addMessage({ role: 'me', type: 'sticker', mediaId, quoteId: pendingQuote ? pendingQuote.id : null });
+    pendingQuote = null; paintQuoteStrip();
     await sched.replyTo(m);
   }
 
@@ -1854,7 +2153,9 @@ export default async function pageChat(view) {
     if (m.role === 'sys' || m.state === 'recalled') return;
     const items = [];
     if (m.type === 'text' || m.type === 'pinyin') items.push({ label: '复制', icon: 'IC-CRD-012', onSelect: () => { navigator.clipboard?.writeText(m.text || ''); toast('已复制'); } });
-    items.push({ label: '引用', icon: 'IC-CHT-009', onSelect: () => { pendingQuote = m; inputBar.text.focus(); toast('已引用，输入你要说的话'); } });
+    items.push({ label: '引用', icon: 'IC-CHT-009', onSelect: () => { pendingQuote = m; paintQuoteStrip(); inputBar.text.focus(); toast('已引用，输入你要说的话'); } });
+    if (m.type === 'text' || m.type === 'pinyin' || m.type === 'image' || m.type === 'sticker') items.push({ label: '收藏', icon: 'IC-MIO-020', onSelect: () => favMessages([m]) });
+    items.push({ label: '多选', icon: 'IC-MIO-021', onSelect: () => enterMulti([m.id]) });
     if (m.role === 'me') items.push({ label: '撤回', icon: 'IC-CHT-010', onSelect: () => sched.updateMessage(m.id, { state: 'recalled' }) });
     items.push({ label: '删除', icon: 'IC-CRD-007', danger: true, onSelect: async () => {
       const { del } = await import('../store.js');

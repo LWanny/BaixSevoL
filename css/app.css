@@ -3341,3 +3341,42 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 /* 问问TA · 历史消息题型标签 */
 .ask-history-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .ask-history-type { flex-shrink: 0; font-size: 11px; color: #555; background: #ececea; border-radius: 6px; padding: 1px 7px; }
+
+/* 聊天 · 引用预览条（输入栏上方） */
+.quote-strip { padding: 6px 12px; background: #f1f1ef; border-top: 1px solid #e6e6e3; }
+.qs-in { display: flex; align-items: center; gap: 10px; }
+.qs-main { flex: 1; min-width: 0; font-size: 12px; color: #555; line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.qs-name { color: #8a8a86; margin-right: 2px; }
+.qs-x { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; background: #e2e2df; color: #777; font-size: 16px; line-height: 1; }
+
+/* 聊天 · 单击气泡浮层操作栏 */
+.msg-menu-layer { position: fixed; inset: 0; z-index: 1400; }
+.msg-menu-mask { position: absolute; inset: 0; background: transparent; }
+.msg-menu { position: absolute; display: flex; background: #fff; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.16); overflow: hidden; }
+.msg-menu-it { padding: 10px 14px; font-size: 13px; color: #333; cursor: pointer; user-select: none; white-space: nowrap; }
+.msg-menu-it:active { background: #f2f2f0; }
+.msg-menu-it + .msg-menu-it { border-left: 1px solid #ececea; }
+.msg-menu-it.danger { color: #d84a3a; }
+
+/* 聊天 · 多选模式 */
+.multi-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #f7f7f5; border-top: 1px solid #e8e8e5; }
+.mb-cancel { flex-shrink: 0; font-size: 14px; color: #444; padding: 6px 4px; }
+.mb-count { flex: 1; font-size: 12px; color: #999; }
+.mb-ops { display: flex; gap: 8px; }
+.mb-op { font-size: 13px; padding: 7px 14px; border-radius: 16px; background: #fff; border: 1px solid #e2e2df; color: #333; }
+.mb-op.danger { color: #d84a3a; border-color: #eccfca; }
+.mb-op.dim { opacity: 0.45; }
+.msg.selecting { cursor: pointer; }
+.msg.selecting.ta { padding-right: 44px; }
+.msg.selecting.me { padding-left: 44px; }
+.msg-check { position: absolute; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #c2c2be; background: #fff; }
+.msg.selecting.ta .msg-check { right: 10px; }
+.msg.selecting.me .msg-check { left: 10px; }
+.msg-check.on { background: #43c263; border-color: #43c263; }
+.msg-check.on::after { content: ''; display: block; width: 10px; height: 5px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: rotate(-45deg); margin: 5px auto 0; }
+
+/* 聊天 · 截屏预览 */
+.shot-wrap { display: flex; flex-direction: column; gap: 12px; }
+.shot-img { width: 100%; max-height: 52vh; object-fit: contain; border-radius: 10px; border: 1px solid #e6e6e3; background: #f4f4f2; }
+.shot-ops { display: flex; justify-content: center; }
+.msg.selecting { position: relative; }

@@ -22,7 +22,7 @@ const TIME_H = 58;
 const FOOTER = 78;
 const SHOT_H = 1334;   // 最短也按一屏手机的高度来截
 
-const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
+export const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif';
 const BG = '#f1f2f4';
 const HEAD_BG = '#fbfbf9';
 const TXT = '#1c1e22';
@@ -172,7 +172,7 @@ function shotTime(ts) {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-function wrapText(ctx, text, maxWidth) {
+export function wrapText(ctx, text, maxWidth) {
   const out = [];
   let line = '';
   for (const ch of String(text)) {
@@ -193,7 +193,7 @@ function wrapText(ctx, text, maxWidth) {
   return out.length ? out : [''];
 }
 
-function roundRect(ctx, x, y, w, h, r) {
+export function roundRect(ctx, x, y, w, h, r) {
   const rr = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
   ctx.moveTo(x + rr, y);
@@ -224,7 +224,7 @@ function drawAvatar(ctx, img, x, y, size, fallback, bg) {
   ctx.restore();
 }
 
-function loadImage(url) {
+export function loadImage(url) {
   if (!url) return Promise.resolve(null);
   return new Promise((res) => {
     const img = new Image();
