@@ -287,7 +287,10 @@ export default async function pageChat(view) {
     closeMenuLayer();
     const items = [];
     if (m.type === 'text' || m.type === 'pinyin') items.push(['copy', '复制']);
-    items.push(['quote', '引用'], ['multi', '多选'], ['fav', '收藏'], ['del', '删除']);
+    if (m.type === 'image' || m.type === 'sticker' || m.type === 'graffiti') items.push(['view', '查看大图']);
+    items.push(['quote', '引用'], ['multi', '多选'], ['fav', '收藏']);
+    if (m.role === 'me') items.push(['recall', '撤回']);
+    items.push(['del', '删除']);
     const bar = el('div', { class: 'msg-menu' });
     items.forEach(([k, label]) => bar.appendChild(el('div', {
       class: 'msg-menu-it' + (k === 'del' ? ' danger' : ''), text: label,
@@ -311,12 +314,19 @@ export default async function pageChat(view) {
   async function actMsg(k, m) {
     if (k === 'copy') {
       try { await navigator.clipboard.writeText(m.text || ''); toast('已复制'); } catch { toast('复制失败'); }
+    } else if (k === 'view') {
+      viewImage(m.mediaId);
     } else if (k === 'quote') {
       pendingQuote = m; paintQuoteStrip(); inputBar.text.focus();
     } else if (k === 'multi') {
       enterMulti([m.id]);
     } else if (k === 'fav') {
       await favMessages([m]);
+    } else if (k === 'recall') {
+      await sched.updateMessage(m.id, { state: 'recalled' });
+      const mm = byId.get(m.id);
+      if (mm) mm.state = 'recalled';
+      rerenderAll();
     } else if (k === 'del') {
       const yes = await confirmBox({ title: '删除消息', text: '删除这条消息？', okText: '删除', danger: true });
       if (!yes) return;
@@ -607,12 +617,10 @@ export default async function pageChat(view) {
     if (m.type === 'image') {
       const img = el('img', { alt: '图片' });
       mediaURL(m.mediaId).then((u) => { if (u) img.src = u; });
-      img.onclick = () => viewImage(m.mediaId);
       content.appendChild(img);
     } else if (m.type === 'sticker') {
       const img = el('img', { alt: '表情', style: { width: '110px', borderRadius: '8px' } });
       mediaURL(m.mediaId).then((u) => { if (u) img.src = u; });
-      img.onclick = () => viewImage(m.mediaId);
       content.style.background = 'transparent';
       content.style.padding = '0';
       content.appendChild(img);
@@ -737,7 +745,6 @@ export default async function pageChat(view) {
       img.style.background = '#fff';
       img.style.display = 'block';
       mediaURL(m.mediaId).then((u) => { if (u) img.src = u; });
-      img.onclick = () => viewImage(m.mediaId);
       content.style.background = 'transparent';
       content.style.padding = '0';
       content.appendChild(img);
@@ -925,8 +932,9 @@ export default async function pageChat(view) {
       mine && stateLabel(m) ? el('span', { text: stateLabel(m) }) : null
     ]);
 
-    /* 文字气泡：单击弹出操作浮层（引用/复制/多选/收藏/删除） */
-    if (m.type === 'text') {
+    /* 气泡单击 → 气泡上方浮层操作栏（引用/复制/多选/收藏/删除） */
+    const MENU_TYPES = ['text', 'pinyin', 'image', 'sticker', 'graffiti', 'dice', 'transfer', 'packet', 'call'];
+    if (MENU_TYPES.includes(m.type)) {
       content.addEventListener('click', (e) => {
         e.stopPropagation();
         if (!multiMode) openBubbleMenu(m, content);
@@ -2150,20 +2158,10 @@ export default async function pageChat(view) {
 
   /* ---------------- 消息长按菜单 ---------------- */
   function msgMenu(m) {
-    if (m.role === 'sys' || m.state === 'recalled') return;
-    const items = [];
-    if (m.type === 'text' || m.type === 'pinyin') items.push({ label: '复制', icon: 'IC-CRD-012', onSelect: () => { navigator.clipboard?.writeText(m.text || ''); toast('已复制'); } });
-    items.push({ label: '引用', icon: 'IC-CHT-009', onSelect: () => { pendingQuote = m; paintQuoteStrip(); inputBar.text.focus(); toast('已引用，输入你要说的话'); } });
-    if (m.type === 'text' || m.type === 'pinyin' || m.type === 'image' || m.type === 'sticker') items.push({ label: '收藏', icon: 'IC-MIO-020', onSelect: () => favMessages([m]) });
-    items.push({ label: '多选', icon: 'IC-MIO-021', onSelect: () => enterMulti([m.id]) });
-    if (m.role === 'me') items.push({ label: '撤回', icon: 'IC-CHT-010', onSelect: () => sched.updateMessage(m.id, { state: 'recalled' }) });
-    items.push({ label: '删除', icon: 'IC-CRD-007', danger: true, onSelect: async () => {
-      const { del } = await import('../store.js');
-      await del('messages', m.id);
-      messages = messages.filter((x) => x.id !== m.id); byId.delete(m.id);
-      rerenderAll();
-    } });
-    actionSheet((m.type === 'text' || m.type === 'pinyin') ? m.text.slice(0, 18) : '消息操作', items);
+    if (m.role === 'sys' || m.state === 'recalled' || multiMode) return;
+    const row = scroll.querySelector(`.msg[data-id="${m.id}"]`);
+    const anchor = row ? row.querySelector('.content') : null;
+    if (anchor) openBubbleMenu(m, anchor);
   }
 
   let pendingQuote = null;
