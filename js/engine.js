@@ -239,6 +239,11 @@ export async function buildReply({ cards, params, history = [], incomingText = '
     }
     steps.push(step);
 
+    /* ---- 情绪字卡自主撤回：按撤回概率，TA 稍后自己收回刚附带的一张字卡（不补发） ---- */
+    if (chance(params.recallPct)) {
+      steps.push({ kind: 'emoRecall', delayMs: step.delayMs + 1000 + rndInt(0, 2000), targetIndex: steps.length - 1 });
+    }
+
     /* ---- 独立附加消息（不计入 count 上限） ---- */
     const stkPool = await taStickerPool(cards);
     const voiPool = voices(cards);

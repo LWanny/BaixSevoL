@@ -92,6 +92,22 @@ async function runSteps(steps) {
       if (id) await updateMessage(id, { state: 'recalled' });
       continue;
     }
+    if (s.kind === 'emoRecall') {
+      // TA 自主收回刚附带的一张情绪字卡（撤回概率命中时才有这步；收回后不补发）
+      const id = created.get(s.targetIndex);
+      if (id) {
+        const m = (await all('messages')).find((x) => x.id === id);
+        if (m && Array.isArray(m.emo) && m.emo.length) {
+          const j = rndInt(0, m.emo.length - 1);
+          const t = m.emo[j];
+          await updateMessage(id, {
+            emo: m.emo.filter((_, k) => k !== j),
+            recalled: (Array.isArray(m.recalled) ? m.recalled : []).concat([t])
+          });
+        }
+      }
+      continue;
+    }
     if (s.kind === 'pat') {
       await addMessage({ role: 'sys', type: 'sys', text: 'TA 拍了拍你' });
       continue;

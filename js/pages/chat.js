@@ -992,18 +992,11 @@ export default async function pageChat(view) {
       content.appendChild(el('span', { text: m.text || '' }));
     }
 
-    /* 情绪字卡：回复气泡下方依次附带的 情绪/心意/交流意图 小标签。
-       点一下标签 = TA 收回这张字卡（不弹确认，由 TA 决定），原位置留下灰色撤回提示 */
+    /* 情绪字卡：回复气泡下方依次附带的 情绪/心意/交流意图 小标签（纯展示）。
+       是否收回由 TA 按「回话参数 → 撤回概率」自主决定：收回后原位变灰色提示，不再补发 */
     const emoTags = el('div', { class: 'emo-tags' });
-    (Array.isArray(m.emo) ? m.emo : []).forEach((t, i) => emoTags.appendChild(el('span', {
-      class: 'emo-tag', text: `${t.label} ${t.text}`,
-      onclick: async (e) => {
-        e.stopPropagation();
-        const rest = (m.emo || []).filter((_, j) => j !== i);
-        const recalled = (Array.isArray(m.recalled) ? m.recalled : []).concat([{ label: t.label, text: t.text }]);
-        await sched.updateMessage(m.id, { emo: rest, recalled });
-        toast(`${state.role.name || 'TA'} 收回了这张字卡`);
-      }
+    (Array.isArray(m.emo) ? m.emo : []).forEach((t) => emoTags.appendChild(el('span', {
+      class: 'emo-tag', text: `${t.label} ${t.text}`
     })));
     (Array.isArray(m.recalled) ? m.recalled : []).forEach((t) => emoTags.appendChild(el('span', {
       class: 'emo-recalled', text: `${state.role.name || 'TA'} 收回了 ${t.label} · ${t.text}`
