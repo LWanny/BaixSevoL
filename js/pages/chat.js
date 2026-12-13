@@ -932,15 +932,24 @@ export default async function pageChat(view) {
       mine && stateLabel(m) ? el('span', { text: stateLabel(m) }) : null
     ]);
 
-    /* 气泡双击 → 气泡上方浮层操作栏（引用/复制/多选/收藏/删除） */
+    /* 气泡双击（两次轻点）→ 气泡上方浮层操作栏。
+       用 pointerup 自检双击：iOS 会把快速双击当作缩放手势吞掉 click 事件 */
     const MENU_TYPES = ['text', 'pinyin', 'image', 'sticker', 'graffiti', 'dice', 'transfer', 'packet', 'call'];
     if (MENU_TYPES.includes(m.type)) {
-      let tapTimer = null;
-      content.addEventListener('click', (e) => {
-        e.stopPropagation();
+      let lastTap = 0, downPos = null;
+      content.addEventListener('pointerdown', (e) => {
+        downPos = { x: e.clientX, y: e.clientY, t: Date.now() };
+      });
+      content.addEventListener('pointerup', (e) => {
         if (multiMode) return;
-        if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; openBubbleMenu(m, content); }
-        else tapTimer = setTimeout(() => { tapTimer = null; }, 280);
+        if (!downPos) return;
+        const moved = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 12;
+        const quick = Date.now() - downPos.t < 350;
+        downPos = null;
+        if (moved || !quick) { lastTap = 0; return; }
+        const now = Date.now();
+        if (now - lastTap < 320) { lastTap = 0; openBubbleMenu(m, content); }
+        else lastTap = now;
       });
     }
 
