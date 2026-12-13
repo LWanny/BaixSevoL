@@ -204,7 +204,7 @@ export function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function drawAvatar(ctx, img, x, y, size, fallback, bg) {
+export function drawAvatar(ctx, img, x, y, size, fallback, bg) {
   ctx.save();
   ctx.beginPath();
   ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2);

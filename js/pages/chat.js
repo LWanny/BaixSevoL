@@ -11,7 +11,7 @@ import { mediaURL, saveMedia, audioEl, probeDuration, delMedia } from '../media.
 import { sheet, actionSheet, confirmBox, toast, alertBox } from '../ui.js';
 import { openCallMenu, callHistory } from '../call.js';
 import { openBulkImport } from '../bulkimport.js';
-import { taPostChatShot, wrapText, roundRect, loadImage, FONT as MS_FONT } from '../momentShot.js';
+import { taPostChatShot, wrapText, roundRect, loadImage, drawAvatar, FONT as MS_FONT } from '../momentShot.js';
 import * as sched from '../scheduler.js';
 import { buyWishForTa } from '../shopcore.js';
 import { state as S } from '../state.js';
@@ -437,15 +437,17 @@ export default async function pageChat(view) {
   async function shotSelected() {
     const list = messages.filter((x) => selIds.has(x.id) && x.role !== 'sys' && x.state !== 'recalled');
     if (!list.length) { toast('先勾选要截屏的消息'); return; }
-    const { url, blob } = await renderChatShot(list);
-    openShotPreview(url, blob);
+    const withProfile = (() => { try { return localStorage.getItem('zkcx.shot.profile') === '1'; } catch { return false; } })();
+    const { url, blob } = await renderChatShot(list, withProfile);
+    openShotPreview(url, blob, list);
   }
 
-  async function renderChatShot(list) {
+  async function renderChatShot(list, withProfile = false) {
     const S = 2;
     const W = 750;
-    const GAP = 24, PAD = 32, MAXW = Math.round(W * 0.62);
+    const GAP = 24, PAD = 32, MAXW = Math.round(W * (withProfile ? 0.56 : 0.62));
     const LH = 42, padX = 24, padY = 20, R = 24;
+    const AV = 68, AVPAD = 16, NAMEH = 34;   // 头像/昵称行（2x 尺寸）
 
     const measure = document.createElement('canvas').getContext('2d');
     const F = `${15 * S}px ${MS_FONT}`;
@@ -456,8 +458,14 @@ export default async function pageChat(view) {
     for (const m of list) if (m.mediaId) {
       imgs.set(m.id, await loadImgFor(await mediaURL(m.mediaId)));
     }
+    /* 头像（开关打开时） */
+    let taAv = null, myAv = null;
+    if (withProfile) {
+      taAv = await loadImgFor(avSrc);
+      myAv = await loadImgFor(myAvSrc);
+    }
 
-    /* 布局 */
+    /* 布局：b.ch = 内容高度，b.bh = 含昵称行的行高，b.top = 昵称行高 */
     const p2 = (n) => String(n).padStart(2, '0');
     const fmtT = (ts) => { const d = new Date(ts); return `${d.getFullYear()}/${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
     const blocks = [];
@@ -467,21 +475,23 @@ export default async function pageChat(view) {
       if (!lastTs || day !== lastDay || m.ts - lastTs > 5 * 60 * 1000) blocks.push({ kind: 'time', text: fmtT(m.ts), h: 60 });
       lastTs = m.ts; lastDay = day;
       const mine = m.role === 'me';
+      const top = withProfile ? NAMEH : 0;
       if (m.type === 'image' || m.type === 'graffiti') {
         const im = imgs.get(m.id);
         const w = Math.min(440, MAXW);
         const h = im ? Math.max(80, Math.round(w * im.height / im.width)) : 280;
-        blocks.push({ kind: 'img', mine, im, w, h });
+        blocks.push({ kind: 'img', mine, im, w, h: h + top, ch: h, top });
       } else if (m.type === 'sticker') {
-        blocks.push({ kind: 'sticker', mine, im: imgs.get(m.id), w: 220, h: 220 });
+        blocks.push({ kind: 'sticker', mine, im: imgs.get(m.id), w: 220, h: 220 + top, ch: 220, top });
       } else {
         const lines = wrapText(measure, msgSnippet(m), MAXW - padX * 2);
         const tw = Math.max(...lines.map((l) => measure.measureText(l).width));
-        blocks.push({ kind: 'text', mine, lines, bw: Math.min(MAXW, Math.round(tw + padX * 2)), bh: lines.length * LH + padY * 2 });
+        const ch = lines.length * LH + padY * 2;
+        blocks.push({ kind: 'text', mine, lines, bw: Math.min(MAXW, Math.round(tw + padX * 2)), h: ch + top, ch, top });
       }
     }
     const HEAD = 128;
-    const totalH = HEAD + blocks.reduce((s, b) => s + (b.bh || b.h) + GAP, 0) + 40;
+    const totalH = HEAD + blocks.reduce((s, b) => s + (b.h) + GAP, 0) + 40;
 
     const c = document.createElement('canvas');
     c.width = W; c.height = totalH;
@@ -494,50 +504,95 @@ export default async function pageChat(view) {
     g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.font = F;
 
     let y = HEAD;
+    const taName = state.role.name || 'TA';
+    const myName = state.role.chatNicknameMe || '我';
     for (const b of blocks) {
-      const bw = b.bw || b.w;
-      const bh = b.bh || b.h;
       if (b.kind === 'time') {
         g.fillStyle = '#b0b0ab'; g.font = `24px ${MS_FONT}`; g.textAlign = 'center';
         g.fillText(b.text, W / 2, y + b.h / 2);
         g.textAlign = 'left'; g.font = F;
+        y += b.h + GAP; continue;
+      }
+      const bw = b.bw || b.w;
+      const ch = b.ch;
+      const bx = withProfile ? (b.mine ? W - PAD - AV - AVPAD - bw : PAD + AV + AVPAD) : (b.mine ? W - PAD - bw : PAD);
+      const by = y + b.top;
+      if (withProfile) {
+        g.fillStyle = '#9a9a95'; g.font = `22px ${MS_FONT}`;
+        g.fillText(b.mine ? myName : taName, bx, y + 26);
+        g.font = F;
+      }
+      if (b.kind === 'text') {
+        g.fillStyle = b.mine ? '#34343a' : '#ffffff';
+        roundRect(g, bx, by, bw, ch, R); g.fill();
+        g.fillStyle = b.mine ? '#ffffff' : '#1e1e22';
+        b.lines.forEach((ln, i) => g.fillText(ln, bx + padX, by + padY + LH * i + LH - 12));
+      } else if (b.kind === 'sticker') {
+        if (b.im) g.drawImage(b.im, bx, by, bw, ch);
+        else { g.fillStyle = '#ececea'; roundRect(g, bx, by, bw, ch, R); g.fill(); }
       } else {
-        const left = b.mine ? W - PAD - bw : PAD;
-        if (b.kind === 'text') {
-          g.fillStyle = b.mine ? '#34343a' : '#ffffff';
-          roundRect(g, left, y, bw, bh, R); g.fill();
-          g.fillStyle = b.mine ? '#ffffff' : '#1e1e22';
-          b.lines.forEach((ln, i) => g.fillText(ln, left + padX, y + padY + LH * i + LH - 12));
-        } else if (b.kind === 'sticker') {
-          if (b.im) g.drawImage(b.im, left, y, bw, bh);
-          else { g.fillStyle = '#ececea'; roundRect(g, left, y, bw, bh, R); g.fill(); }
+        if (b.im) {
+          g.fillStyle = '#e6e6e3'; roundRect(g, bx, by, bw, ch, R); g.fill();
+          g.save(); roundRect(g, bx, by, bw, ch, R); g.clip();
+          g.drawImage(b.im, bx, by, bw, ch); g.restore();
         } else {
-          if (b.im) {
-            g.fillStyle = '#e6e6e3'; roundRect(g, left, y, bw, bh, R); g.fill();
-            g.save(); roundRect(g, left, y, bw, bh, R); g.clip();
-            g.drawImage(b.im, left, y, bw, bh); g.restore();
-          } else {
-            g.fillStyle = '#ececea'; roundRect(g, left, y, bw, bh, R); g.fill();
-            g.fillStyle = '#9a9a95'; g.font = `24px ${MS_FONT}`; g.textAlign = 'center';
-            g.fillText('[图片]', left + bw / 2, y + bh / 2);
-            g.textAlign = 'left'; g.font = F;
-          }
+          g.fillStyle = '#ececea'; roundRect(g, bx, by, bw, ch, R); g.fill();
+          g.fillStyle = '#9a9a95'; g.font = `24px ${MS_FONT}`; g.textAlign = 'center';
+          g.fillText('[图片]', bx + bw / 2, by + ch / 2);
+          g.textAlign = 'left'; g.font = F;
         }
       }
-      y += bh + GAP;
+      if (withProfile) {
+        drawAvatar(g, b.mine ? myAv : taAv, b.mine ? W - PAD - AV : PAD, y + b.top, AV,
+          (b.mine ? myName : taName).slice(0, 1), '#dcdcd8');
+      }
+      y += b.h + GAP;
     }
     return await canvasBlobURL(c);
   }
 
-  function openShotPreview(url, blob) {
+  function openShotPreview(url, blob, list) {
+    let cur = { url, blob };
+    let withProfile = (() => { try { return localStorage.getItem('zkcx.shot.profile') === '1'; } catch { return false; } })();
+
+    const imgEl = el('img', { class: 'shot-img', src: url, alt: '聊天截图' });
+    const sw = el('button', { class: 'sw' });
+    const paintSw = () => sw.classList.toggle('on', withProfile);
+    paintSw();
+    sw.addEventListener('click', async () => {
+      withProfile = !withProfile;
+      try { localStorage.setItem('zkcx.shot.profile', withProfile ? '1' : '0'); } catch { /* ignore */ }
+      paintSw();
+      toast(withProfile ? '已开启头像昵称，重新生成中…' : '已隐藏头像昵称，重新生成中…');
+      try {
+        const r = await renderChatShot(list, withProfile);
+        cur = r;
+        imgEl.src = r.url;
+      } catch { toast('重新生成失败'); }
+    });
+
     const node = el('div', { class: 'shot-wrap' }, [
-      el('img', { class: 'shot-img', src: url, alt: '聊天截图' }),
+      el('div', { class: 'shot-tgl' }, [
+        el('div', { class: 'shot-tgl-main' }, [
+          el('div', { class: 'shot-tgl-t', text: '显示头像昵称' }),
+          el('div', { class: 'shot-tgl-s', text: '开启后截图带双方头像与昵称' })
+        ]),
+        sw
+      ]),
+      imgEl,
       el('div', { class: 'shot-ops' }, [
-        el('button', { class: 'btn primary', text: '保存图片', onclick: async () => {
-          try { await downloadBlob(blob, `聊天记录截图-${Date.now()}.png`); toast('已保存'); }
+        el('button', { class: 'btn', text: '存入我的相册', onclick: async () => {
+          try {
+            const mediaId = await saveMedia(cur.blob, { type: 'image', source: 'album', name: '聊天记录截图' });
+            await put('photos', { id: uid(), mediaId, owner: 'me', ts: Date.now(), caption: '聊天截图', name: '聊天记录截图.png' });
+            toast('已存入「我的相册」');
+          } catch { toast('存入相册失败'); }
+        } }),
+        el('button', { class: 'btn primary', text: '保存到手机', onclick: async () => {
+          try { await downloadBlob(cur.blob, `聊天记录截图-${Date.now()}.png`); toast('已保存'); }
           catch {
             /* 个别 iOS 对 blob 下载支持差：退化为新页打开，长按图片保存 */
-            try { window.open(url, '_blank', 'noopener'); toast('已在新页面打开，长按图片可保存'); }
+            try { window.open(cur.url, '_blank', 'noopener'); toast('已在新页面打开，长按图片可保存'); }
             catch { toast('保存失败'); }
           }
         } })

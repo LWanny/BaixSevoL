@@ -3383,3 +3383,8 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 
 /* 气泡禁用双击缩放，保证双击出菜单可靠 */
 .chat-scroll .content { touch-action: manipulation; }
+
+/* 聊天截图预览 · 头像昵称开关行 */
+.shot-tgl { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px 2px; }
+.shot-tgl-t { font-size: 14px; font-weight: 600; color: #333; }
+.shot-tgl-s { font-size: 11px; color: #999; margin-top: 2px; }
