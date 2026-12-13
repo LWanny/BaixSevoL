@@ -58,6 +58,7 @@ import pageAnniversary from './pages/anniversary.js';
 import pageInspiration from './pages/inspiration.js';
 import pageAvatarLib from './pages/avatarLib.js';
 import pagePinyinLib from './pages/pinyinLib.js';
+import pageEmoCards from './pages/emoCards.js';
 import { startNicknameAI } from './nicknameAI.js';
 import { startGraffitiAI } from './graffiti.js';
 
@@ -117,6 +118,7 @@ async function boot() {
     '/inspiration': pageInspiration,
     '/avatarLib': pageAvatarLib,
     '/pinyin-lib': pagePinyinLib,
+    '/emo-cards': pageEmoCards,
     '/role/basic': pageRoleBasic,
     '/role/reply': pageRoleReply,
     '/role/moments': pageRoleMoments,

@@ -11,6 +11,7 @@ import {
   loadDisabledShapes, setShapeDisabled
 } from '../graffiti.js';
 import { setupRoleUi, section } from './roleParts.js';
+import { emoCfg, saveEmoCfg, emoStats } from '../emotionCards.js';
 
 export default async function pageRoleTraits(view) {
   fullPage({ back: true, title: '气质参数' });
@@ -24,6 +25,8 @@ export default async function pageRoleTraits(view) {
     rowPct('每次可拾取概率', 'TA 每收到你一条聊天气泡，就有这个概率悄悄捡走它（只在消息里，信件/朋友圈不拾取）', 'inspirationPct', p.inspirationPct),
     rowPct('使用灵感概率', 'TA 生成回复时有这个概率把拾取句当普通字卡用出来（参与拼接）', 'inspirationUsePct', p.inspirationUsePct)
   ])));
+
+  wrap.appendChild(section('聊天情绪字卡', buildEmoCfg()));
 
   wrap.appendChild(section('昵称 / 头像互动', el('div', { class: 'set-card' }, [
     el('div', {
@@ -51,6 +54,69 @@ export default async function pageRoleTraits(view) {
   ])));
 
   view.appendChild(wrap);
+}
+
+/* ================= 聊天情绪字卡配置（localStorage 即存即生效） ================= */
+
+function emoToggleRow(name, desc, get, set) {
+  const sw = el('button', { class: 'sw', type: 'button' });
+  const paint = () => sw.classList.toggle('on', !!get());
+  paint();
+  sw.addEventListener('click', () => { set(!get()); paint(); });
+  return el('div', { class: 'set-row' }, [
+    el('div', { class: 'set-main' }, [
+      el('div', { class: 'set-t', text: name }),
+      desc ? el('div', { class: 'set-s', text: desc }) : null
+    ]),
+    el('div', { class: 'set-ctl' }, [sw])
+  ]);
+}
+
+function emoRateRow(name, desc, key) {
+  const range = el('input', { class: 'set-range', type: 'range', min: '0', max: '100', step: '1' });
+  const num = el('input', { class: 'set-num', type: 'number', inputmode: 'numeric', min: '0', max: '100' });
+  const paint = () => {
+    const v = emoCfg().rates[key];
+    range.value = String(v); num.value = String(v);
+  };
+  const apply = (raw) => {
+    const v = Math.min(100, Math.max(0, Math.round(Number(raw) || 0)));
+    saveEmoCfg({ rates: Object.assign({}, emoCfg().rates, { [key]: v }) });
+    paint();
+  };
+  range.addEventListener('input', () => apply(range.value));
+  num.addEventListener('change', () => apply(num.value));
+  paint();
+  return el('div', { class: 'set-row' }, [
+    el('div', { class: 'set-main' }, [
+      el('div', { class: 'set-t', text: name }),
+      el('div', { class: 'set-s', text: desc })
+    ]),
+    el('div', { class: 'set-ctl' }, [range, num])
+  ]);
+}
+
+function buildEmoCfg() {
+  const st = emoStats();
+  const statText = st.map((s) => `${s.label} ${s.on}/${s.total}`).join(' · ');
+  return el('div', { class: 'set-card' }, [
+    emoToggleRow('聊天情绪字卡', '关掉后 TA 的回复不再附带情绪/心意/交流意图字卡（三类一起停）',
+      () => emoCfg().enabled, (v) => saveEmoCfg({ enabled: !!v })),
+    emoRateRow('情绪概率', '每条回复附带一张「情绪」字卡的概率（默认 70%）', 'emotion'),
+    emoRateRow('心意概率', '每条回复附带一张「心意」字卡的概率（默认 40%）', 'wish'),
+    emoRateRow('交流意图概率', '每条回复附带一张「交流意图」字卡的概率（默认 20%）', 'intent'),
+    el('div', {
+      class: 'hint', style: { padding: '10px 12px 4px', margin: 0, lineHeight: '1.7' },
+      text: '回复气泡下方可能依次附带 情绪 → 心意 → 交流意图 三类字卡（各自独立概率，一次回复可同时出现 1~3 类，见字卡下方粉色标签）。想关某一类：把对应概率调到 0%；也可以在字卡库里整类或逐张停用。'
+    }),
+    el('div', { class: 'set-row' }, [
+      el('div', { class: 'set-main' }, [
+        el('div', { class: 'set-t', text: '情绪字卡库' }),
+        el('div', { class: 'set-s', text: `三类词库全部列出 · 整类全停/全启用 · 逐张启用停用（当前 ${statText}）` })
+      ]),
+      el('div', { class: 'set-ctl' }, [el('button', { class: 'btn sm', onclick: () => go('/emo-cards') }, ['去管理'])])
+    ])
+  ]);
 }
 
 /* ================= TA 的涂鸦图案库 ================= */

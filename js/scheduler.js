@@ -11,6 +11,7 @@ import { notify } from './notify.js';
 import { maybeCollectByTa } from './tafav.js';
 import { maybePickInspiration } from './inspiration.js';
 import { tickShop } from './shopcore.js';
+import { rollEmoTags } from './emotionCards.js';
 
 const bus = new EventTarget();
 export const on = (evt, fn) => bus.addEventListener(evt, fn);
@@ -115,7 +116,8 @@ async function runSteps(steps) {
       m = await addMessage({ role: 'ta', type: 'text', text: s.text, quoteId: null, repost: true });
     } else if (s.text) {
       m = await addMessage({ role: 'ta', type: 'text', text: s.text, quoteId: s.quoteId || null,
-        segs: s.segs || null, seps: s.seps || null });   // 拼接字卡的片段与分隔符（渲染下划线用）
+        segs: s.segs || null, seps: s.seps || null,   // 拼接字卡的片段与分隔符（渲染下划线用）
+        emo: s.proactive ? null : rollEmoTags() });   // 情绪字卡：只挂在回复上，主动消息不带
     }
     if (m) created.set(i, m.id);
     await bumpCounts(s.cardIds);
