@@ -301,7 +301,10 @@ export default async function pageChat(view) {
     const mask = el('div', { class: 'msg-menu-mask' });
     mask.addEventListener('click', () => { if (Date.now() - menuOpenedAt > 350) closeMenuLayer(); });
     menuLayer = el('div', { class: 'msg-menu-layer' }, [mask, bar]);
-    view.appendChild(menuLayer);
+    /* 关键：挂到全局 layer-root。页面容器带 transform 动画会让 fixed 定位失真，
+       菜单被挪出屏幕外看不见、遮罩还叠着拦触摸（表现为卡） */
+    const root = document.getElementById('layer-root') || document.body;
+    root.appendChild(menuLayer);
     requestAnimationFrame(() => {
       const br = anchor.getBoundingClientRect();
       const barR = bar.getBoundingClientRect();
@@ -384,6 +387,7 @@ export default async function pageChat(view) {
     ]));
   }
   buildMultiBar();
+  cleanups.push(closeMenuLayer);   // 切页时收掉浮层，避免遮罩残留挡触摸
 
   function enterMulti(initial = []) {
     multiMode = true;
