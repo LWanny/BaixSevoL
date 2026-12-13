@@ -932,12 +932,15 @@ export default async function pageChat(view) {
       mine && stateLabel(m) ? el('span', { text: stateLabel(m) }) : null
     ]);
 
-    /* 气泡单击 → 气泡上方浮层操作栏（引用/复制/多选/收藏/删除） */
+    /* 气泡双击 → 气泡上方浮层操作栏（引用/复制/多选/收藏/删除） */
     const MENU_TYPES = ['text', 'pinyin', 'image', 'sticker', 'graffiti', 'dice', 'transfer', 'packet', 'call'];
     if (MENU_TYPES.includes(m.type)) {
+      let tapTimer = null;
       content.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!multiMode) openBubbleMenu(m, content);
+        if (multiMode) return;
+        if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; openBubbleMenu(m, content); }
+        else tapTimer = setTimeout(() => { tapTimer = null; }, 280);
       });
     }
 
