@@ -992,22 +992,23 @@ export default async function pageChat(view) {
       content.appendChild(el('span', { text: m.text || '' }));
     }
 
-    /* 情绪字卡：回复气泡下方依次附带的 情绪/心意/交流意图 小标签，点一下可撤回单张 */
-    if (Array.isArray(m.emo) && m.emo.length) {
-      const row = el('div', { class: 'emo-tags' });
-      m.emo.forEach((t, i) => row.appendChild(el('span', {
-        class: 'emo-tag', text: `${t.label} ${t.text}`,
-        onclick: async (e) => {
-          e.stopPropagation();
-          const ok = await confirmBox({ title: '撤回情绪字卡', text: `撤回「${t.label} ${t.text}」？撤回后不再显示。`, okText: '撤回' });
-          if (!ok) return;
-          const rest = (m.emo || []).filter((_, j) => j !== i);
-          await sched.updateMessage(m.id, { emo: rest });
-          toast('已撤回');
-        }
-      })));
-      content.appendChild(row);
-    }
+    /* 情绪字卡：回复气泡下方依次附带的 情绪/心意/交流意图 小标签。
+       点一下标签 = TA 收回这张字卡（不弹确认，由 TA 决定），原位置留下灰色撤回提示 */
+    const emoTags = el('div', { class: 'emo-tags' });
+    (Array.isArray(m.emo) ? m.emo : []).forEach((t, i) => emoTags.appendChild(el('span', {
+      class: 'emo-tag', text: `${t.label} ${t.text}`,
+      onclick: async (e) => {
+        e.stopPropagation();
+        const rest = (m.emo || []).filter((_, j) => j !== i);
+        const recalled = (Array.isArray(m.recalled) ? m.recalled : []).concat([{ label: t.label, text: t.text }]);
+        await sched.updateMessage(m.id, { emo: rest, recalled });
+        toast(`${state.role.name || 'TA'} 收回了这张字卡`);
+      }
+    })));
+    (Array.isArray(m.recalled) ? m.recalled : []).forEach((t) => emoTags.appendChild(el('span', {
+      class: 'emo-recalled', text: `${state.role.name || 'TA'} 收回了 ${t.label} · ${t.text}`
+    })));
+    if (emoTags.children.length) content.appendChild(emoTags);
 
     const meta = el('div', { class: 'meta' }, [
       el('span', { text: fmtDay(m.ts) }),
