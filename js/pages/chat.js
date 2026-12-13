@@ -296,7 +296,10 @@ export default async function pageChat(view) {
       class: 'msg-menu-it' + (k === 'del' ? ' danger' : ''), text: label,
       onclick: (e) => { e.stopPropagation(); closeMenuLayer(); actMsg(k, m); }
     })));
-    const mask = el('div', { class: 'msg-menu-mask', onclick: closeMenuLayer });
+    /* 长按抬手时浏览器会合成 click 落在遮罩上 → 打开后 350ms 内的点击不关闭 */
+    const menuOpenedAt = Date.now();
+    const mask = el('div', { class: 'msg-menu-mask' });
+    mask.addEventListener('click', () => { if (Date.now() - menuOpenedAt > 350) closeMenuLayer(); });
     menuLayer = el('div', { class: 'msg-menu-layer' }, [mask, bar]);
     view.appendChild(menuLayer);
     requestAnimationFrame(() => {
