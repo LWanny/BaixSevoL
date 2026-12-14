@@ -7,7 +7,7 @@
 import { put, del, all, kvGet, kvSet } from './store.js';
 import { state } from './state.js';
 import { uid, rndInt, chance, pick } from './util.js';
-import { eligible, drawCards, joinFragmentsTracked, stickers, randomKaomoji, EMOJI } from './engine.js';
+import { eligible, drawCards, joinFragmentsTracked, stickers, randomKaomoji, EMOJI, fillNick } from './engine.js';
 import { notify } from './notify.js';
 const bus = new EventTarget();
 export const on = (evt, fn) => bus.addEventListener(evt, fn);
@@ -86,7 +86,7 @@ async function compose(cards, n) {
   if (!pool.length) return null;
   const drawn = drawCards(pool, Math.max(1, n), p.pureRandom);
   if (!drawn.length) return null;
-  const built = joinFragmentsTracked(drawn.map((c) => c.content), {});
+  const built = joinFragmentsTracked(drawn.map((c) => fillNick(c.content)), {});
   return { text: built.text, segs: built.segs, seps: built.seps, cardIds: drawn.map((c) => c.id) };
 }
 

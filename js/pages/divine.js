@@ -10,7 +10,7 @@ import { actionSheet, alertBox, confirmBox, toast, sheet } from '../ui.js';
 import { SYSTEMS, TAROT, LENORMAND, PLANETS, SIGNS, HOUSES, SPREADS, SHUFFLES } from '../data/divination.js';
 import { TAROT_FACE, TAROT_BACK_SRC } from '../data/tarotfaces.js';
 import { LENORMAND_FACE, LENORMAND_BACK_SRC } from '../data/lenormandfaces.js';
-import { eligible, drawCards } from '../engine.js';
+import { eligible, drawCards, fillNick } from '../engine.js';
 import { addMessage } from '../scheduler.js';
 import { state } from '../state.js';
 import { imgEl, saveMedia, delMedia } from '../media.js';
@@ -1015,7 +1015,7 @@ async function taSpeak() {
     ? `TA 借着「${sess.draws[0].name}·${sess.draws[1].name}·${sess.draws[2].name}」对你说——`
     : `TA 借着这一局「${sess.spread.name}」对你说——`;
   await addMessage({ role: 'sys', type: 'sys', text: '【占卜】' + frame });
-  await addMessage({ role: 'ta', type: 'text', text: c.content, cardIds: [c.id] });
+  await addMessage({ role: 'ta', type: 'text', text: fillNick(c.content), cardIds: [c.id] });
   toast('已让 TA 借着牌面对你说了一句');
 }
 

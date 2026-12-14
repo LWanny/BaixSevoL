@@ -9,7 +9,7 @@
 import { el, pick, rndInt } from '../util.js';
 import { iconImg } from '../icons.js';
 import { all, get, put, bulkPut } from '../store.js';
-import { eligible, drawCards } from '../engine.js';
+import { eligible, drawCards, fillNick } from '../engine.js';
 import { toast } from '../ui.js';
 import { go, goBackTo } from '../router.js';
 import { hideTopbar } from '../shell.js';
@@ -25,7 +25,7 @@ export function taReplyFrom(pool) {
   if (!pool || !pool.length) return { text: '（沉默）', drawn: [] };
   const n = rndInt(1, Math.min(20, pool.length));
   const drawn = drawCards(pool, n, false);
-  return { text: drawn.map((c) => c.content).join(' ') || '（沉默）', drawn };
+  return { text: drawn.map((c) => fillNick(c.content)).join(' ') || '（沉默）', drawn };
 }
 
 function later(fn, ms) {

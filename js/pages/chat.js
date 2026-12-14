@@ -162,7 +162,7 @@ const taqCommentDelay = () => 10_000 + rndInt(0, 110_000);
 async function taqCommentText() {
   try {
     const cards = (await all('cards')).filter((c) => c.enabled && c.content);
-    if (cards.length) return cards[rndInt(0, cards.length - 1)].content;
+    if (cards.length) return fillNick(cards[rndInt(0, cards.length - 1)].content);
   } catch {}
   return TAQ_FALLBACK[rndInt(0, TAQ_FALLBACK.length - 1)];
 }
@@ -2011,7 +2011,7 @@ export default async function pageChat(view) {
     const cards = (await all('cards')).filter((c) => c.enabled && c.kind === 'text');
     if (!cards.length) { alertBox({ title: '字卡库是空的', text: '先去「字卡库」添加几张字卡，TA 才有话可说。' }); return; }
     const c = cards[Math.floor(Math.random() * cards.length)];
-    await sched.addMessage({ role: 'ta', type: 'text', text: c.content });
+    await sched.addMessage({ role: 'ta', type: 'text', text: fillNick(c.content) });
     c.count = (c.count || 0) + 1;
     await put('cards', c);
   }
