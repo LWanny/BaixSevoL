@@ -19,7 +19,7 @@ import { createFreeCanvas, GRAFITTI_W, GRAFITTI_H } from '../graffiti.js';
 import { bgAdjust, openHsvSheet } from './skin.js';   // 聊天装扮面板复用（原装扮页功能）
 import { applyTaRename, applyTaAvatar, applyTaSelfRename, applyTaSelfAvatar } from '../nicknameAI.js';
 import { makeZip, readZip } from '../zip.js';
-import { fillNick, KAOMOJI, EMOJI } from '../engine.js';   // 占位符兜底 + TA 表情库的颜文字/emoji 词库
+import { fillNick, KAOMOJI_GROUPS, EMOJI } from '../engine.js';   // 占位符兜底 + TA 表情库的颜文字/emoji 词库
 
 let cleanups = [];
 
@@ -1310,9 +1310,14 @@ export default async function pageChat(view) {
             ? '这些颜文字 TA 会按「回话参数 → 颜文字附加概率」附在消息句尾。'
             : '这些 emoji TA 会按「回话参数 → Emoji 概率」插进文字消息里。' }));
         if (cat === 'kaomoji') {
-          const chips = el('div', { class: 'emo-chips', style: { padding: '2px 14px 12px' } });
-          KAOMOJI.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k })));
-          node.appendChild(chips);
+          const wrapAll = el('div', { style: { padding: '2px 14px 12px' } });
+          KAOMOJI_GROUPS.forEach((g) => {
+            wrapAll.appendChild(el('div', { class: 'pk-group', text: g.name }));
+            const chips = el('div', { class: 'emo-chips', style: { marginBottom: '10px' } });
+            g.items.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k })));
+            wrapAll.appendChild(chips);
+          });
+          node.appendChild(wrapAll);
         } else {
           const eg = el('div', { class: 'picker' });
           EMOJI.forEach((e) => eg.appendChild(el('div', { class: 'pk-emoji', text: e })));

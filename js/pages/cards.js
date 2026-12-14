@@ -7,7 +7,7 @@ import { all, put, del, bulkPut, count } from '../store.js';
 import { go } from '../router.js';
 import { saveMedia, mediaURL, probeDuration } from '../media.js';
 import { sheet, actionSheet, confirmBox, toast, alertBox } from '../ui.js';
-import { KAOMOJI, EMOJI } from '../engine.js';
+import { KAOMOJI_GROUPS, EMOJI } from '../engine.js';
 import { patPresets, patCustoms, addPat, removePat } from '../patLib.js';
 import { kaomojiCustom, emojiCustom } from '../txtLib.js';
 
@@ -252,10 +252,15 @@ function renderCat(kind) {
   if (kind === 'kaomoji') {
     box.appendChild(subTabs());
     if (subCat === 'preset') {
-      box.appendChild(el('div', { class: 'hint', text: '系统预设的颜文字，TA 按「回话参数 → 颜文字附加概率」随机抽一条附在消息句尾。' }));
-      const chips = el('div', { class: 'emo-chips', style: { marginTop: '10px' } });
-      KAOMOJI.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k })));
-      box.appendChild(chips);
+      box.appendChild(el('div', { class: 'hint', text: '系统预设的颜文字（按心情分组），TA 按「回话参数 → 颜文字附加概率」随机抽一条附在消息句尾。' }));
+      const all = KAOMOJI_GROUPS.reduce((n, g) => n + g.items.length, 0);
+      box.appendChild(el('div', { class: 'hint', style: { marginTop: '8px' }, text: `共 ${all} 个 · ${KAOMOJI_GROUPS.length} 组` }));
+      KAOMOJI_GROUPS.forEach((g) => {
+        box.appendChild(el('div', { class: 'sec-h', style: { margin: '12px 0 8px' }, text: `${g.name}（${g.items.length}）` }));
+        const chips = el('div', { class: 'emo-chips' });
+        g.items.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k })));
+        box.appendChild(chips);
+      });
     } else {
       box.appendChild(customEditor(
         kaomojiCustom.list, kaomojiCustom.save,
