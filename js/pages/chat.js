@@ -356,8 +356,8 @@ export default async function pageChat(view) {
   }
 
   async function removeMessages(ids) {
-    const { del } = await import('../store.js');
-    for (const id of ids) await del('messages', id);
+    const { bulkDel } = await import('../store.js');
+    await bulkDel('messages', ids);   // 一条事务批量删；逐条 del 量大时会卡死页面
     messages = messages.filter((x) => !ids.includes(x.id));
     ids.forEach((id) => byId.delete(id));
     rerenderAll();
@@ -2251,11 +2251,11 @@ export default async function pageChat(view) {
   async function clearChat() {
     const yes = await confirmBox({ title: '删除全部聊天记录', text: '将删除全部聊天消息（字卡、相册、朋友圈、通牌出牌不受影响）。此操作不可撤销，建议先导出备份。', okText: '全部删除', danger: true });
     if (!yes) return;
-    const list = (await all('messages')).filter((m) => m.type !== 'tong');   // 通牌记录不属于聊天，别连带删掉
-    await Promise.all(list.map((m) => sched.updateMessage(m.id, { deleted: true })));
-    // 直接从库里移除
-    const { del } = await import('../store.js');
-    await Promise.all(list.map((m) => del('messages', m.id)));
+    const { clear, bulkPut } = await import('../store.js');
+    const list = await all('messages');
+    const keep = list.filter((m) => m.type === 'tong');   // 通牌记录不属于聊天，别连带删掉
+    await clear('messages');                              // 整表一次清空：原逐条 updateMessage+del 会开几千个并发事务堵死页面
+    if (keep.length) await bulkPut('messages', keep);
     messages = []; byId.clear(); rerenderAll();
     toast('聊天记录已清空');
   }

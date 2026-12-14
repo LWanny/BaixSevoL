@@ -101,6 +101,18 @@ export async function bulkPut(store, values) {
   });
 }
 
+/** 批量删，一条事务完成（逐条 del 各开事务，量大时会堵死页面） */
+export async function bulkDel(store, keys) {
+  if (!keys.length) return;
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const t = db.transaction(store, 'readwrite');
+    keys.forEach((k) => t.objectStore(store).delete(k));
+    t.oncomplete = () => res(true);
+    t.onerror = () => rej(t.error);
+  });
+}
+
 /** 多 store 一次性写入（导入恢复用） */
 export async function bulkWrite(plan) {
   const db = await openDB();
