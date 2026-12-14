@@ -992,15 +992,30 @@ export default async function pageChat(view) {
       content.appendChild(el('span', { text: m.text || '' }));
     }
 
-    /* 情绪字卡：回复气泡下方依次附带的 情绪/心意/交流意图 小标签（纯展示）。
-       是否收回由 TA 按「回话参数 → 撤回概率」自主决定：收回后原位变灰色提示，不再补发 */
+    /* 情绪字卡：气泡下方依次附带的 情绪/心意/交流意图 小标签（纯展示）。
+       TA 按「情绪字卡设置 → TA 撤回字卡概率」自主收回：命中后 0~3 分钟内撤走全部字卡（正文不动），
+       原位显示「撤回了 N 条 ▾」，点开仍可查看撤回前的字卡原文 */
     const emoTags = el('div', { class: 'emo-tags' });
-    (Array.isArray(m.emo) ? m.emo : []).forEach((t) => emoTags.appendChild(el('span', {
+    const emoRecalled = (Array.isArray(m.recalled) && m.recalled.length) ? m.recalled
+      : (m.emoRecall && Date.now() >= m.emoRecall.dueTs ? (m.emoRecall.cards || []) : null);
+    (emoRecalled ? [] : (Array.isArray(m.emo) ? m.emo : [])).forEach((t) => emoTags.appendChild(el('span', {
       class: 'emo-tag', text: `${t.label} ${t.text}`
     })));
-    (Array.isArray(m.recalled) ? m.recalled : []).forEach((t) => emoTags.appendChild(el('span', {
-      class: 'emo-recalled', text: `${state.role.name || 'TA'} 收回了 ${t.label} · ${t.text}`
-    })));
+    if (emoRecalled && emoRecalled.length) {
+      const bar = el('div', { class: 'emo-recall-bar' }, [
+        el('span', { text: `撤回了 ${emoRecalled.length} 条` }),
+        el('span', { class: 'emo-recall-arw', text: '▾' })
+      ]);
+      const recList = el('div', { class: 'emo-recall-list hidden' });
+      emoRecalled.forEach((t) => recList.appendChild(el('div', { class: 'emo-recalled', text: `${t.label} · ${t.text}` })));
+      bar.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const closed = recList.classList.toggle('hidden');
+        bar.querySelector('.emo-recall-arw').textContent = closed ? '▾' : '▴';
+      });
+      emoTags.appendChild(bar);
+      emoTags.appendChild(recList);
+    }
     if (emoTags.children.length) content.appendChild(emoTags);
 
     const meta = el('div', { class: 'meta' }, [

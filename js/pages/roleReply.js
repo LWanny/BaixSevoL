@@ -74,7 +74,7 @@ export default async function pageRoleReply(view) {
     rowPct('语音概率', '从字卡库「语音」类抽一条独立发出（不计入回复条数上限）', 'voicePct', p.voicePct),
     rowPct('Emoji 概率', '在文字消息里随机位置插入 1~3 个 emoji', 'emojiPct', p.emojiPct),
     rowPct('颜文字附加概率', '在文字消息句尾附加一个颜文字', 'kaomojiPct', p.kaomojiPct),
-    rowPct('撤回概率', 'TA 可能撤回刚发的消息，也可能稍后自主收回回复附带的情绪字卡（收回后不补发）', 'recallPct', p.recallPct),
+    rowPct('撤回概率', 'TA 可能撤回刚发的消息', 'recallPct', p.recallPct),
     rowToggle('撤回后补发消息', '撤回后再发一条新消息（补发消息不计入回复条数上限）', 'recallRepostEnabled', p.recallRepostEnabled),
     rowPct('撤回补发概率', '开关开启后，真的补发的概率', 'recallRepostPct', p.recallRepostPct),
     rowPct('主动发选择题概率', 'TA 可能主动问你想什么', 'choicePct', p.choicePct),

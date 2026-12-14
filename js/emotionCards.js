@@ -4,7 +4,7 @@
    词库数据 + localStorage 配置 + 抽取，全部本地无网络。
    想彻底关一类：概率调 0，或在情绪字卡库里整类/逐张停用。 */
 
-import { pick } from './util.js';
+import { pick, rndInt } from './util.js';
 
 /* ---------- 词库（类内已去重） ---------- */
 
@@ -61,7 +61,7 @@ export const EMO_CLASSES = [
 const KEY = 'zkcx.emotion.v1';
 const DEFAULTS = {
   enabled: true,
-  rates: { emotion: 70, wish: 40, intent: 20 },
+  rates: { emotion: 70, wish: 40, intent: 20, recall: 5 },
   disabled: { emotion: [], wish: [], intent: [] }
 };
 
@@ -150,4 +150,13 @@ export function rollEmoTags() {
     tags.push({ kind: cls.key, label: cls.label, text: pick(pool) });
   }
   return tags.length ? tags : null;
+}
+
+/** 回复落库时再掷一次「TA 撤回字卡概率」：命中 → TA 会在 0~3 分钟内撤走这次附带的全部字卡（正文不动）。
+    返回 { dueTs, cards } 存进消息；到 0% 即关闭撤回，返回 null */
+export function rollEmoRecall(tags) {
+  if (!tags || !tags.length) return null;
+  const rate = Number(emoCfg().rates.recall) || 0;
+  if (rate <= 0 || Math.random() * 100 >= rate) return null;
+  return { dueTs: Date.now() + rndInt(0, 180000), cards: tags };
 }

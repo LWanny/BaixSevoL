@@ -11,7 +11,7 @@ import { notify } from './notify.js';
 import { maybeCollectByTa } from './tafav.js';
 import { maybePickInspiration } from './inspiration.js';
 import { tickShop } from './shopcore.js';
-import { rollEmoTags } from './emotionCards.js';
+import { rollEmoTags, rollEmoRecall } from './emotionCards.js';
 
 const bus = new EventTarget();
 export const on = (evt, fn) => bus.addEventListener(evt, fn);
@@ -92,22 +92,6 @@ async function runSteps(steps) {
       if (id) await updateMessage(id, { state: 'recalled' });
       continue;
     }
-    if (s.kind === 'emoRecall') {
-      // TA 自主收回刚附带的一张情绪字卡（撤回概率命中时才有这步；收回后不补发）
-      const id = created.get(s.targetIndex);
-      if (id) {
-        const m = (await all('messages')).find((x) => x.id === id);
-        if (m && Array.isArray(m.emo) && m.emo.length) {
-          const j = rndInt(0, m.emo.length - 1);
-          const t = m.emo[j];
-          await updateMessage(id, {
-            emo: m.emo.filter((_, k) => k !== j),
-            recalled: (Array.isArray(m.recalled) ? m.recalled : []).concat([t])
-          });
-        }
-      }
-      continue;
-    }
     if (s.kind === 'pat') {
       await addMessage({ role: 'sys', type: 'sys', text: 'TA 拍了拍你' });
       continue;
@@ -131,9 +115,11 @@ async function runSteps(steps) {
     } else if (s.kind === 'repost') {
       m = await addMessage({ role: 'ta', type: 'text', text: s.text, quoteId: null, repost: true });
     } else if (s.text) {
+      const emo = s.proactive ? null : rollEmoTags();
       m = await addMessage({ role: 'ta', type: 'text', text: s.text, quoteId: s.quoteId || null,
         segs: s.segs || null, seps: s.seps || null,   // 拼接字卡的片段与分隔符（渲染下划线用）
-        emo: s.proactive ? null : rollEmoTags() });   // 情绪字卡：只挂在回复上，主动消息不带
+        emo,                                          // 情绪字卡：只挂在回复上，主动消息不带
+        emoRecall: rollEmoRecall(emo) });             // TA 撤回字卡：命中则记下 0~3 分钟内的到期时间与待撤字卡
     }
     if (m) created.set(i, m.id);
     await bumpCounts(s.cardIds);
@@ -241,7 +227,20 @@ export function stopProactive() {
   document.removeEventListener('visibilitychange', tickAll);
 }
 
-function tickAll() { tickProactive(); tickTaAsk(); tickMemoDue(); tickAnniv(); tickPeriodRemind(); tickShop().catch(() => {}); }
+function tickAll() { tickProactive(); tickTaAsk(); tickMemoDue(); tickAnniv(); tickPeriodRemind(); tickEmoRecall(); tickShop().catch(() => {}); }
+
+/** TA 撤回字卡：emoRecall 到期的消息 → 固化为已撤（正文不动，字卡转入 recalled；到点后渲染成「撤回了 N 条 ▾」） */
+async function tickEmoRecall() {
+  const now = Date.now();
+  const rows = (await all('messages')).filter((m) => m.emoRecall && m.emoRecall.dueTs <= now);
+  for (const m of rows) {
+    await updateMessage(m.id, {
+      emo: [],
+      recalled: (Array.isArray(m.recalled) ? m.recalled : []).concat(m.emoRecall.cards || []),
+      emoRecall: null
+    });
+  }
+}
 
 /** 纪念日：到了设定的日子，按概率让 TA 在聊天里提一句 */
 async function tickAnniv() {
