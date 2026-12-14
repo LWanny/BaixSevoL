@@ -19,7 +19,7 @@ import { createFreeCanvas, GRAFITTI_W, GRAFITTI_H } from '../graffiti.js';
 import { bgAdjust, openHsvSheet } from './skin.js';   // 聊天装扮面板复用（原装扮页功能）
 import { applyTaRename, applyTaAvatar, applyTaSelfRename, applyTaSelfAvatar } from '../nicknameAI.js';
 import { makeZip, readZip } from '../zip.js';
-import { fillNick, KAOMOJI_GROUPS, EMOJI } from '../engine.js';   // 占位符兜底 + TA 表情库的颜文字/emoji 词库
+import { fillNick, KAOMOJI_GROUPS, EMOJI_GROUPS } from '../engine.js';   // 占位符兜底 + TA 表情库的颜文字/emoji 词库
 
 let cleanups = [];
 
@@ -1319,9 +1319,20 @@ export default async function pageChat(view) {
           });
           node.appendChild(wrapAll);
         } else {
-          const eg = el('div', { class: 'picker' });
-          EMOJI.forEach((e) => eg.appendChild(el('div', { class: 'pk-emoji', text: e })));
-          node.appendChild(eg);
+          const wrapAll = el('div', { style: { padding: '2px 14px 12px' } });
+          EMOJI_GROUPS.forEach((g) => {
+            wrapAll.appendChild(el('div', { class: 'pk-group', text: g.name }));
+            if (g.name === 'emoji组合') {
+              const chips = el('div', { class: 'emo-chips', style: { marginBottom: '10px' } });
+              g.items.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k })));
+              wrapAll.appendChild(chips);
+            } else {
+              const grid = el('div', { class: 'picker', style: { maxHeight: 'none', gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))', marginBottom: '10px' } });
+              g.items.forEach((e) => grid.appendChild(el('div', { class: 'pk-emoji', text: e })));
+              wrapAll.appendChild(grid);
+            }
+          });
+          node.appendChild(wrapAll);
         }
       } else if (!medias.length) {
         node.appendChild(el('div', { class: 'empty', style: { padding: '22px' } }, [

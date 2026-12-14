@@ -7,7 +7,7 @@ import { all, put, del, bulkPut, count } from '../store.js';
 import { go } from '../router.js';
 import { saveMedia, mediaURL, probeDuration } from '../media.js';
 import { sheet, actionSheet, confirmBox, toast, alertBox } from '../ui.js';
-import { KAOMOJI_GROUPS, EMOJI } from '../engine.js';
+import { KAOMOJI_GROUPS, EMOJI_GROUPS } from '../engine.js';
 import { patPresets, patCustoms, addPat, removePat } from '../patLib.js';
 import { kaomojiCustom, emojiCustom } from '../txtLib.js';
 
@@ -272,10 +272,21 @@ function renderCat(kind) {
   } else if (kind === 'emoji') {
     box.appendChild(subTabs());
     if (subCat === 'preset') {
-      box.appendChild(el('div', { class: 'hint', text: '系统预设的 emoji，TA 按「回话参数 → Emoji 概率」随机抽 1~3 个插进文字消息。' }));
-      const grid = el('div', { class: 'picker', style: { marginTop: '10px', maxHeight: 'none' } });
-      EMOJI.forEach((e) => grid.appendChild(el('div', { class: 'pk-emoji', text: e })));
-      box.appendChild(grid);
+      box.appendChild(el('div', { class: 'hint', text: '系统预设的 emoji（按类别分组），TA 按「回话参数 → Emoji 概率」随机抽 1~3 个插进文字消息。' }));
+      const all = EMOJI_GROUPS.reduce((n, g) => n + g.items.length, 0);
+      box.appendChild(el('div', { class: 'hint', style: { marginTop: '8px' }, text: `共 ${all} 个 · ${EMOJI_GROUPS.length} 组` }));
+      EMOJI_GROUPS.forEach((g) => {
+        box.appendChild(el('div', { class: 'sec-h', style: { margin: '12px 0 8px' }, text: `${g.name}（${g.items.length}）` }));
+        if (g.name === 'emoji组合') {
+          const chips = el('div', { class: 'emo-chips' });
+          g.items.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k })));
+          box.appendChild(chips);
+        } else {
+          const grid = el('div', { class: 'picker', style: { maxHeight: 'none', gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))' } });
+          g.items.forEach((e) => grid.appendChild(el('div', { class: 'pk-emoji', text: e })));
+          box.appendChild(grid);
+        }
+      });
     } else {
       box.appendChild(customEditor(
         emojiCustom.list, emojiCustom.save,
