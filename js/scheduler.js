@@ -3,7 +3,7 @@
    聊天页只订阅事件做渲染，因此离开聊天页时回复仍会继续。 */
 
 import { put, all, bulkPut, kvGet, kvSet } from './store.js';
-import { buildReply, buildProactive, eligible, drawCards, delayFor } from './engine.js';
+import { buildReply, buildProactive, eligible, drawCards, delayFor, fillNick } from './engine.js';
 import { cfg } from './pinyinConfig.js';
 import { state } from './state.js';
 import { uid, chance, rndInt, pick } from './util.js';
@@ -181,7 +181,7 @@ async function replyToAsk(myMsg) {
       const n = rndInt(1, Math.min(8, textPool.length));
       const drawn = drawCards(textPool, n, p.pureRandom);
       cardIds = drawn.map((c) => c.id);
-      cardTexts = drawn.map((c) => c.content);
+      cardTexts = drawn.map((c) => fillNick(c.content));
     }
   } else {
     // 单选 / 多选

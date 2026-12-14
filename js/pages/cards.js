@@ -374,6 +374,7 @@ async function batchAddCards() {
       el('div', { style: { height: '4px' } }),
       el('label', { text: '字卡内容' }),
       ta,
+      el('div', { class: 'hint', text: '占位符："t" 代表 TA 的昵称，"u" 代表我的昵称——发送时自动替换成当时的昵称。例如字卡写「叫我"t"」，TA 的昵称是小A 时就说「叫我小A」；中文引号 “t” “u” 也认。' }),
       savedHint
     ]),
     actions: [{ label: '保存字卡', icon: 'IC-MIO-021', onSelect: saveBatch }]
@@ -462,7 +463,7 @@ async function cardEditor(card) {
   const kinds = [['text', '文本'], ['sticker', '表情'], ['voice', '语音'], ['choice', '选择题']];
   let kind = c.kind || 'text';
   let mediaId = c.mediaId || null;
-  const contentInput = el('textarea', { class: 'input', placeholder: '这一张字卡要说的话', text: c.content || '' });
+  const contentInput = el('textarea', { class: 'input', placeholder: '这一张字卡要说的话。\n占位符："t"=TA 的昵称，"u"=我的昵称，发送时自动替换', text: c.content || '' });
   const optInput = el('input', { class: 'input', placeholder: '选项用 | 分隔，留空则用默认', value: (c.options || []).join('|') });
   const groupSel = el('select', { class: 'input' });
   groups.forEach((g) => groupSel.appendChild(el('option', { value: g.id, selected: g.id === c.groupId }, [g.name])));

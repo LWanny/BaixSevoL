@@ -150,6 +150,17 @@ const DEFAULT_JOIN_SEPS = [
 ];
 
 /* ---------- 单条消息 ---------- */
+
+/** 字卡占位符："t" → TA 的昵称，"u" → 我的昵称。
+    发送时替换成当时的昵称并随消息落库（历史消息不跟随之后改名）；英文/中文双引号都认 */
+export function fillNick(text) {
+  if (!text || typeof text !== 'string') return text;
+  if (!text.includes('"') && !text.includes('“') && !text.includes('”')) return text;
+  const ta = state.role.name || 'TA';
+  const me = state.role.chatNicknameMe || '我';
+  return text.replace(/[“"]t[”"]/g, ta).replace(/[“"]u[”"]/g, me);
+}
+
 async function buildOne(pool, params) {
   let usePool = pool;
   // 灵感拾取：有概率把你说过的话当普通字卡用 —— 和字卡同权重混进抽卡池，参与拼接
@@ -166,7 +177,7 @@ async function buildOne(pool, params) {
   const drawn = drawCards(usePool, n, params.pureRandom);
   if (!drawn.length) return null;
   /* 表情：整条消息一次判定，命中则随机挑一个片段，在片段末尾追加 1~3 个 emoji（不再插进文字中间） */
-  const parts = drawn.map((c) => c.content);
+  const parts = drawn.map((c) => fillNick(c.content));
   if (chance(Number(params.emojiPct) || 0)) {
     const i = rndInt(0, parts.length - 1);
     let tail = '';
