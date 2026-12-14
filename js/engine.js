@@ -7,7 +7,12 @@ import { state } from './state.js';
 import { all } from './store.js';
 import { drawInspiration } from './inspiration.js';
 import { cfg } from './pinyinConfig.js';
+import { kaomojiCustom, emojiCustom } from './txtLib.js';
 import { TAROT, LENORMAND } from './data/tongdeck.js';
+
+/** 颜文字/emoji 抽取池：系统预设 + 字卡库里自定义添加的合并 */
+function kaomojiPool() { return KAOMOJI.concat(kaomojiCustom.list()); }
+function emojiPool() { return EMOJI.concat(emojiCustom.list()); }
 
 /** 发牌面 · 抽一轮牌：自由抽牌按最少/最多区间随机，或固定 1/3/5/7 张；
     混合抽牌开启时从选中的方式里等概率挑一种；牌池按设置的来源（塔罗/雷诺曼/都有）。 */
@@ -55,7 +60,7 @@ export function injectEmoji(text, pct) {
   let arr = Array.from(text);
   for (let i = 0; i < count; i++) {
     const pos = rndInt(0, arr.length);
-    arr.splice(pos, 0, pick(EMOJI));
+    arr.splice(pos, 0, pick(emojiPool()));
   }
   return arr.join('');
 }
@@ -398,4 +403,4 @@ function normalizeOptions(opts) {
 
 /** 表情/颜文字混入时可用的通用颜文字（当字卡库里没有贴纸时） */
 export const KAOMOJI = ['( ˘ω˘ )', '(๑•̀ㅂ•́)و', '(＞﹏＜)', '(・_・;)', 'ヽ(￣ω￣〃)ゞ', '(づ｡◕‿‿◕｡)づ'];
-export function randomKaomoji() { return pick(KAOMOJI); }
+export function randomKaomoji() { return pick(kaomojiPool()); }

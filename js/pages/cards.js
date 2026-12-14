@@ -8,12 +8,14 @@ import { go } from '../router.js';
 import { saveMedia, mediaURL, probeDuration } from '../media.js';
 import { sheet, actionSheet, confirmBox, toast, alertBox } from '../ui.js';
 import { KAOMOJI, EMOJI } from '../engine.js';
-import { patList, savePats } from '../patLib.js';
+import { patPresets, patCustoms, addPat, removePat } from '../patLib.js';
+import { kaomojiCustom, emojiCustom } from '../txtLib.js';
 
 let groups = [];
 let cards = [];
 let curGroup = 'all';
-let cat = 'main';   // 系统大分类：main 主字卡 / kaomoji 颜文字 / emoji / pat 拍一拍 / voice 语音
+let cat = 'main';          // 系统大分类：main 主字卡 / kaomoji 颜文字 / emoji / pat 拍一拍 / voice 语音
+let subCat = 'preset';     // 颜文字/emoji/拍一拍 的子分类：preset 系统预设 / custom 自定义
 let query = '';
 let selected = new Set();
 let sortByCount = false;
@@ -56,7 +58,7 @@ function render(view) {
   [['main', '主字卡'], ['kaomoji', '颜文字'], ['emoji', 'emoji'], ['pat', '拍一拍'], ['voice', '语音']].forEach(([k, label]) => {
     cats.appendChild(el('button', {
       class: 'chip' + (cat === k ? ' on' : ''),
-      onclick: () => { if (cat === k) return; cat = k; render(document.getElementById('view')); }
+      onclick: () => { if (cat === k) return; cat = k; subCat = 'preset'; render(document.getElementById('view')); }
     }, [label]));
   });
   wrap.appendChild(cats);
@@ -196,43 +198,111 @@ function render(view) {
 }
 
 /* 系统大分类内容（颜文字 / emoji / 拍一拍 / 语音） */
+/* 颜文字/emoji/拍一拍 的子分类切换：系统预设字卡 / 自定义字卡 */
+function subTabs() {
+  const t = el('div', { class: 'chips', style: { gap: '8px', marginBottom: '10px' } });
+  [['preset', '系统预设字卡'], ['custom', '自定义字卡']].forEach(([k, label]) => {
+    t.appendChild(el('button', {
+      class: 'chip' + (subCat === k ? ' on' : ''),
+      onclick: () => { if (subCat === k) return; subCat = k; render(document.getElementById('view')); }
+    }, [label]));
+  });
+  return t;
+}
+
+/* 自定义字卡管理：输入添加 + 列表删除（listArr 取当前值，saveArr 落库） */
+function customEditor(listArr, saveArr, placeholder, emptyText, renderChip) {
+  const box = el('div');
+  const input = el('input', { class: 'input', placeholder });
+  box.appendChild(el('div', { class: 'field' }, [
+    input,
+    el('button', { class: 'btn sm primary', style: { marginTop: '8px' }, onclick: () => {
+      const v = input.value.trim();
+      if (!v) return toast('先写点什么');
+      if (listArr().includes(v)) { toast('已经有一条一样的了'); return; }
+      saveArr(listArr().concat([v]));
+      toast('已加入');
+      render(document.getElementById('view'));
+    } }, ['添加'])
+  ]));
+  const arr = listArr();
+  if (!arr.length) {
+    box.appendChild(el('div', { class: 'empty', style: { marginTop: '10px' } }, [
+      el('div', { class: 'e-h', text: emptyText }),
+      el('div', { class: 'e-p', text: '在上面输入一条，点「添加」；TA 抽取时会把自定义的和系统预设的合在一起' })
+    ]));
+    return box;
+  }
+  const list = el('div', { class: 'card flush', style: { marginTop: '10px' } });
+  arr.forEach((t) => {
+    list.appendChild(el('div', { class: 'card-item' }, [
+      el('div', { class: 'ct' }, [renderChip ? renderChip(t) : el('span', { text: t })]),
+      el('button', { class: 'btn sm', style: { color: 'var(--danger)' }, onclick: () => {
+        saveArr(listArr().filter((x) => x !== t));
+        render(document.getElementById('view'));
+      } }, ['删除'])
+    ]));
+  });
+  box.appendChild(list);
+  return box;
+}
+
 function renderCat(kind) {
   const box = el('div', { style: { padding: '10px 14px 14px' } });
   if (kind === 'kaomoji') {
-    box.appendChild(el('div', { class: 'hint', text: 'TA 内置的颜文字，按「回话参数 → 颜文字附加概率」附在消息句尾。' }));
-    const chips = el('div', { class: 'emo-chips', style: { marginTop: '10px' } });
-    KAOMOJI.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k })));
-    box.appendChild(chips);
+    box.appendChild(subTabs());
+    if (subCat === 'preset') {
+      box.appendChild(el('div', { class: 'hint', text: '系统预设的颜文字，TA 按「回话参数 → 颜文字附加概率」随机抽一条附在消息句尾。' }));
+      const chips = el('div', { class: 'emo-chips', style: { marginTop: '10px' } });
+      KAOMOJI.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k })));
+      box.appendChild(chips);
+    } else {
+      box.appendChild(customEditor(
+        kaomojiCustom.list, kaomojiCustom.save,
+        '输入一个颜文字，例如：(๑•́ ₃ •̀๑)',
+        '还没有自定义颜文字',
+        (t) => el('span', { class: 'emo-chip', text: t })
+      ));
+    }
   } else if (kind === 'emoji') {
-    box.appendChild(el('div', { class: 'hint', text: 'TA 内置的 emoji，按「回话参数 → Emoji 概率」插进文字消息。' }));
-    const grid = el('div', { class: 'picker', style: { marginTop: '10px', maxHeight: 'none' } });
-    EMOJI.forEach((e) => grid.appendChild(el('div', { class: 'pk-emoji', text: e })));
-    box.appendChild(grid);
+    box.appendChild(subTabs());
+    if (subCat === 'preset') {
+      box.appendChild(el('div', { class: 'hint', text: '系统预设的 emoji，TA 按「回话参数 → Emoji 概率」随机抽 1~3 个插进文字消息。' }));
+      const grid = el('div', { class: 'picker', style: { marginTop: '10px', maxHeight: 'none' } });
+      EMOJI.forEach((e) => grid.appendChild(el('div', { class: 'pk-emoji', text: e })));
+      box.appendChild(grid);
+    } else {
+      box.appendChild(customEditor(
+        emojiCustom.list, emojiCustom.save,
+        '输入一个 emoji，例如：🫶',
+        '还没有自定义 emoji',
+        (t) => el('span', { class: 'pk-emoji', style: { width: '52px', aspectRatio: 'auto', padding: '6px 0', fontSize: '24px' }, text: t })
+      ));
+    }
   } else if (kind === 'pat') {
-    box.appendChild(el('div', { class: 'hint', text: 'TA 拍一拍你时的文案，按「回话参数 → 拍一拍概率」触发，发送时随机抽一条；清空则回落内置默认。' }));
-    const input = el('input', { class: 'input', placeholder: '写一条拍一拍文案，例如：TA 轻轻拍了拍你的头' });
-    box.appendChild(el('div', { class: 'field', style: { marginTop: '10px' } }, [
-      input,
-      el('button', { class: 'btn sm primary', style: { marginTop: '8px' }, onclick: () => {
-        const v = input.value.trim();
-        if (!v) return toast('先写点什么');
-        savePats(patList().concat([v]));
-        input.value = '';
-        toast('已加入拍一拍文案');
-        render(document.getElementById('view'));
-      } }, ['添加'])
-    ]));
-    const list = el('div', { class: 'card flush', style: { marginTop: '10px' } });
-    patList().forEach((t) => {
-      list.appendChild(el('div', { class: 'card-item' }, [
-        el('div', { class: 'ct' }, [el('span', { text: t })]),
-        el('button', { class: 'btn sm', style: { color: 'var(--danger)' }, onclick: () => {
-          savePats(patList().filter((x) => x !== t));
-          render(document.getElementById('view'));
-        } }, ['删除'])
-      ]));
-    });
-    box.appendChild(list);
+    box.appendChild(subTabs());
+    if (subCat === 'preset') {
+      box.appendChild(el('div', { class: 'hint', text: '系统预设的拍一拍文案，TA 按「回话参数 → 拍一拍概率」触发时随机抽一条（预设和自定义合并抽）。' }));
+      const list = el('div', { class: 'card flush', style: { marginTop: '10px' } });
+      patPresets().forEach((t) => {
+        list.appendChild(el('div', { class: 'card-item' }, [
+          el('div', { class: 'ct' }, [el('span', { text: t }), el('div', { class: 'row', style: { marginTop: '5px' } }, [el('span', { class: 'badge', text: '预设' })])])
+        ]));
+      });
+      box.appendChild(list);
+    } else {
+      box.appendChild(el('div', { class: 'hint', text: '自己写的拍一拍文案，和系统预设合并进抽取池；在这里可以添加或删除。' }));
+      const patSave = (l) => {
+        const cur = patCustoms();
+        l.filter((x) => !cur.includes(x)).forEach(addPat);
+        cur.filter((x) => !l.includes(x)).forEach(removePat);
+      };
+      box.appendChild(customEditor(
+        patCustoms, patSave,
+        '写一条拍一拍文案，例如：TA 轻轻拍了拍你的头',
+        '还没有自定义拍一拍文案'
+      ));
+    }
   } else if (kind === 'voice') {
     const vs = cards.filter((c) => c.kind === 'voice');
     box.appendChild(el('div', { class: 'hint', text: '语音字卡（导入 mp3 的那种），TA 按「回话参数 → 语音概率」独立发出。点右上角「新建字卡」，把类型选成「语音」就能加新的。' }));
