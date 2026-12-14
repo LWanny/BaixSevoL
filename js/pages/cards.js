@@ -58,7 +58,7 @@ function render(view) {
 
   /* 搜索框 */
   if (query !== '' || searching) {
-    const si = el('input', { class: 'input', placeholder: '搜索字卡内容…', value: query });
+    const si = el('input', { class: 'input', placeholder: '搜索字卡内容…（多个词用 ； 隔开）', value: query });
     si.addEventListener('input', () => { query = si.value; renderList(); });
     wrap.appendChild(el('div', { style: { padding: '0 14px 8px' } }, [si]));
     setTimeout(() => si.focus(), 0);
@@ -96,8 +96,13 @@ function render(view) {
     let list2 = cards;
     if (curGroup !== 'all') list2 = list2.filter((c) => c.groupId === curGroup);
     if (query.trim()) {
-      const q = query.trim().toLowerCase();
-      list2 = list2.filter((c) => (c.content || '').toLowerCase().includes(q));
+      /* 模糊搜索：用 ；;/，等隔开多个词，字卡内容同时包含全部关键词才显示（顺序无关）。
+         输入「我；喜」会命中「我很喜欢」「我不喜欢」这类同时含「我」和「喜」的卡 */
+      const kws = query.trim().toLowerCase().split(/[；;\s,，]+/).map((s) => s.trim()).filter(Boolean);
+      list2 = list2.filter((c) => {
+        const t = (c.content || '').toLowerCase();
+        return kws.every((k) => t.includes(k));
+      });
     }
     list2 = list2.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
     if (sortByCount) list2.sort((a, b) => (b.count || 0) - (a.count || 0));
