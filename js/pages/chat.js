@@ -1207,6 +1207,18 @@ export default async function pageChat(view) {
     await sched.replyTo(m);
   }
 
+  /* 相机：调起手机摄像头拍照，拍完走和发图一样的压缩+发送流程 */
+  async function sendCamera() {
+    const file = await openFile({ accept: 'image/*', capture: 'environment' });
+    if (!file) return;
+    let out;
+    try { out = await compressImage(file, 1080); } catch { out = { blob: file, w: 0, h: 0 }; }
+    const id = await saveMedia(out.blob, { type: 'image', w: out.w, h: out.h, source: 'me' });
+    const m = await sched.addMessage({ role: 'me', type: 'image', mediaId: id, quoteId: pendingQuote ? pendingQuote.id : null });
+    pendingQuote = null; paintQuoteStrip();
+    await sched.replyTo(m);
+  }
+
   /* 相册入口：先选来源——我的相册（网站相册里挑一张发）/ 手机相册（文件选择器直接挑） */
   function openAlbumPicker() {
     const node = el('div');
@@ -1494,6 +1506,7 @@ export default async function pageChat(view) {
       { label: '昵称 / 头像库', icon: 'IC-MIO-020', onSelect: () => go('/avatarLib') },
       { label: '涂鸦',   icon: 'IC-MOM-005', onSelect: openGraffitiSheet },
       { label: '相册',   icon: 'IC-MIO-015', onSelect: openAlbumPicker },
+      { label: '相机',   icon: 'IC-MIO-047', onSelect: sendCamera },
       { label: '链接',   icon: 'IC-MIO-046', onSelect: sendLink },
       { label: '表情包', icon: 'IC-CHT-008', onSelect: openStickerPicker },
       { label: '转账',   icon: 'IC-CHT-015', onSelect: sendTransfer },

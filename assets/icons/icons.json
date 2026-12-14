@@ -10,7 +10,7 @@
     "MOD": "情绪态度",
     "MIO": "通用"
   },
-  "count": 101,
+  "count": 102,
   "icons": [
     {
       "id": "IC-CHT-001",
@@ -1029,6 +1029,16 @@
       "category": "MIO",
       "categoryName": "通用",
       "file": "assets/icons/misc/IC-MIO-046.svg",
+      "replaced": false,
+      "replacement": null
+    },
+    {
+      "id": "IC-MIO-047",
+      "name": "相机",
+      "desc": "拍照发送",
+      "category": "MIO",
+      "categoryName": "通用",
+      "file": "assets/icons/misc/IC-MIO-047.svg",
       "replaced": false,
       "replacement": null
     }

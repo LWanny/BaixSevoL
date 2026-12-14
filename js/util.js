@@ -115,12 +115,14 @@ export function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-export function openFile({ accept = '', multiple = false, directory = false } = {}) {
+export function openFile({ accept = '', multiple = false, directory = false, capture = null } = {}) {
   return new Promise((res) => {
     // directory 模式不能设 accept（部分浏览器会因此过滤掉整个目录选择）
     const input = el('input', { type: 'file', accept: directory ? '' : accept });
     if (multiple || directory) input.multiple = true;
     if (directory) { input.webkitdirectory = true; input.directory = true; }
+    // capture='environment'/'user'：移动端直接唤起后/前摄拍照（PWA 拍照发送用）
+    if (capture) input.setAttribute('capture', capture);
     // 移动端（尤其是微信/QQ 内置 WebView）对 display:none 的 file input 不会唤起相册，
     // 改成「1px 透明 + 移出屏幕外」，既不可见又能正常唤出系统选择器
     input.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;';
