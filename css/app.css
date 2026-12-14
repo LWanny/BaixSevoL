@@ -3399,6 +3399,9 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 .emo-recall-arw { font-size: 10px; }
 .emo-recall-list { width: 100%; }
 .emo-recall-list .emo-recalled { display: block; padding: 1px 2px; }
+/* TA 表情库 · 颜文字/emoji 分类 */
+.emo-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.pk-emoji { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; font-size: 30px; background: #fff; border-radius: 12px; }
 
 /* 情绪字卡库 · 词块 */
 .emo-chip { border: 1px solid #e3e3e0; background: #fff; color: #333; border-radius: 999px; padding: 6px 14px; font-size: 13px; }

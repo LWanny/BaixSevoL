@@ -397,5 +397,5 @@ function normalizeOptions(opts) {
 }
 
 /** 表情/颜文字混入时可用的通用颜文字（当字卡库里没有贴纸时） */
-const KAOMOJI = ['( ˘ω˘ )', '(๑•̀ㅂ•́)و', '(＞﹏＜)', '(・_・;)', 'ヽ(￣ω￣〃)ゞ', '(づ｡◕‿‿◕｡)づ'];
+export const KAOMOJI = ['( ˘ω˘ )', '(๑•̀ㅂ•́)و', '(＞﹏＜)', '(・_・;)', 'ヽ(￣ω￣〃)ゞ', '(づ｡◕‿‿◕｡)づ'];
 export function randomKaomoji() { return pick(KAOMOJI); }

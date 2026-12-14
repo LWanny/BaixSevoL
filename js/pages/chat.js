@@ -19,7 +19,7 @@ import { createFreeCanvas, GRAFITTI_W, GRAFITTI_H } from '../graffiti.js';
 import { bgAdjust, openHsvSheet } from './skin.js';   // 聊天装扮面板复用（原装扮页功能）
 import { applyTaRename, applyTaAvatar, applyTaSelfRename, applyTaSelfAvatar } from '../nicknameAI.js';
 import { makeZip, readZip } from '../zip.js';
-import { fillNick } from '../engine.js';   // 字卡占位符渲染兜底：旧消息落库时没替换的，显示时补上
+import { fillNick, KAOMOJI, EMOJI } from '../engine.js';   // 占位符兜底 + TA 表情库的颜文字/emoji 词库
 
 let cleanups = [];
 
@@ -1219,6 +1219,7 @@ export default async function pageChat(view) {
     let medias = await loadMedias();
     let batch = false;
     const sel = new Set();
+    let cat = 'sticker';   // TA 表情库三分类：'sticker' 表情包 / 'kaomoji' 颜文字 / 'emoji' emoji
 
     const node = el('div');
     const ctlRef = { close: () => {} };
@@ -1239,7 +1240,7 @@ export default async function pageChat(view) {
           class: 'chip' + (owner === k ? ' on' : ''),
           onclick: async () => {
             if (owner === k) return;
-            owner = k; batch = false; sel.clear();
+            owner = k; batch = false; sel.clear(); cat = 'sticker';
             medias = await loadMedias();
             setTitle();
             render(false);          // 切换表情库时回到顶部
@@ -1248,11 +1249,27 @@ export default async function pageChat(view) {
       });
       node.appendChild(tabs);
 
+      /* ---- TA 表情库三分类：表情包 / 颜文字 / emoji ---- */
+      if (owner === 'ta') {
+        const cats = el('div', { class: 'chips lib-tabs', style: { paddingTop: '2px' } });
+        [['sticker', '表情包'], ['kaomoji', '颜文字'], ['emoji', 'emoji']].forEach(([k, label]) => {
+          cats.appendChild(el('button', {
+            class: 'chip' + (cat === k ? ' on' : ''),
+            onclick: () => { if (cat === k) return; cat = k; batch = false; sel.clear(); render(false); }
+          }, [label]));
+        });
+        node.appendChild(cats);
+      }
+
       /* ---- 顶部工具条 ---- */
+      const isSticker = cat === 'sticker';
       const bar = el('div', { class: 'lib-bar' });
-      bar.appendChild(el('div', { class: 'lib-count', text: batch ? `已选 ${sel.size} / ${medias.length}` : `共 ${medias.length} 个表情` }));
+      bar.appendChild(el('div', { class: 'lib-count', text:
+        !isSticker
+          ? (cat === 'kaomoji' ? `内置 ${KAOMOJI.length} 个颜文字` : `内置 ${EMOJI.length} 个 emoji`)
+          : batch ? `已选 ${sel.size} / ${medias.length}` : `共 ${medias.length} 个表情` }));
       const acts = el('div', { class: 'row', style: { gap: '6px' } });
-      if (batch) {
+      if (isSticker && batch) {
         const allOn = medias.length > 0 && sel.size === medias.length;
         acts.appendChild(el('button', { class: 'btn sm', onclick: () => {
           if (allOn) sel.clear(); else medias.forEach((m) => sel.add(m.id));
@@ -1279,14 +1296,29 @@ export default async function pageChat(view) {
           }
         }, [`删除${sel.size ? ' ' + sel.size : ''}`]));
         acts.appendChild(el('button', { class: 'btn sm', onclick: () => { batch = false; sel.clear(); render(); } }, ['退出批量管理']));
-      } else if (medias.length) {
+      } else if (isSticker && medias.length && !batch) {
         acts.appendChild(el('button', { class: 'btn sm', onclick: () => { batch = true; sel.clear(); render(); } }, ['批量管理']));
       }
       bar.appendChild(acts);
       node.appendChild(bar);
 
-      /* ---- 表情网格 ---- */
-      if (!medias.length) {
+      /* ---- 内容区 ---- */
+      if (!isSticker) {
+        /* 颜文字 / emoji：内置词库展示（TA 按回话参数的概率使用） */
+        node.appendChild(el('div', { class: 'hint', style: { margin: '0 14px 8px' }, text:
+          cat === 'kaomoji'
+            ? '这些颜文字 TA 会按「回话参数 → 颜文字附加概率」附在消息句尾。'
+            : '这些 emoji TA 会按「回话参数 → Emoji 概率」插进文字消息里。' }));
+        if (cat === 'kaomoji') {
+          const chips = el('div', { class: 'emo-chips', style: { padding: '2px 14px 12px' } });
+          KAOMOJI.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k })));
+          node.appendChild(chips);
+        } else {
+          const eg = el('div', { class: 'picker' });
+          EMOJI.forEach((e) => eg.appendChild(el('div', { class: 'pk-emoji', text: e })));
+          node.appendChild(eg);
+        }
+      } else if (!medias.length) {
         node.appendChild(el('div', { class: 'empty', style: { padding: '22px' } }, [
           el('div', { class: 'e-h', text: owner === 'ta' ? 'Ta的表情库还是空的' : '表情库还是空的' }),
           el('div', { class: 'e-p', text: owner === 'ta' ? '给 TA 添加表情包，TA 会按回话里的表情包概率发出来' : '把常用表情加进来，发送时可以一键调用' })
@@ -1317,8 +1349,8 @@ export default async function pageChat(view) {
         grid.scrollTop = keepScroll ? keep : 0;
       }
 
-      /* ---- 底部按钮（非批量模式才显示）---- */
-      if (!batch) {
+      /* ---- 底部按钮（表情包分类且非批量模式才显示）---- */
+      if (isSticker && !batch) {
         node.appendChild(el('button', { class: 'btn block', style: { marginTop: '12px' }, onclick: async () => {
           await addStickers(owner);
           medias = await loadMedias();
