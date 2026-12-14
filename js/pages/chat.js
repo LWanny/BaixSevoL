@@ -19,7 +19,8 @@ import { createFreeCanvas, GRAFITTI_W, GRAFITTI_H } from '../graffiti.js';
 import { bgAdjust, openHsvSheet } from './skin.js';   // 聊天装扮面板复用（原装扮页功能）
 import { applyTaRename, applyTaAvatar, applyTaSelfRename, applyTaSelfAvatar } from '../nicknameAI.js';
 import { makeZip, readZip } from '../zip.js';
-import { fillNick, KAOMOJI_GROUPS, EMOJI_GROUPS } from '../engine.js';   // 占位符兜底 + TA 表情库的颜文字/emoji 词库
+import { fillNick, KAOMOJI_GROUPS, EMOJI_GROUPS, KAOMOJI, EMOJI } from '../engine.js';   // 占位符兜底 + TA 表情库的颜文字/emoji 词库
+import { kaomojiCustom, emojiCustom } from '../txtLib.js';
 
 let cleanups = [];
 
@@ -1220,6 +1221,7 @@ export default async function pageChat(view) {
     let batch = false;
     const sel = new Set();
     let cat = 'sticker';   // TA 表情库三分类：'sticker' 表情包 / 'kaomoji' 颜文字 / 'emoji' emoji
+    let emoSub = 'preset'; // 颜文字/emoji 的子分类：'preset' 系统预设 / 'custom' 自定义（和字卡库同一套数据）
 
     const node = el('div');
     const ctlRef = { close: () => {} };
@@ -1255,7 +1257,7 @@ export default async function pageChat(view) {
         [['sticker', '表情包'], ['kaomoji', '颜文字'], ['emoji', 'emoji']].forEach(([k, label]) => {
           cats.appendChild(el('button', {
             class: 'chip' + (cat === k ? ' on' : ''),
-            onclick: () => { if (cat === k) return; cat = k; batch = false; sel.clear(); render(false); }
+            onclick: () => { if (cat === k) return; cat = k; emoSub = 'preset'; batch = false; sel.clear(); render(false); }
           }, [label]));
         });
         node.appendChild(cats);
@@ -1266,7 +1268,9 @@ export default async function pageChat(view) {
       const bar = el('div', { class: 'lib-bar' });
       bar.appendChild(el('div', { class: 'lib-count', text:
         !isSticker
-          ? (cat === 'kaomoji' ? `内置 ${KAOMOJI.length} 个颜文字` : `内置 ${EMOJI.length} 个 emoji`)
+          ? (cat === 'kaomoji'
+              ? `预设 ${KAOMOJI.length} + 自定义 ${kaomojiCustom.list().length} 个颜文字`
+              : `预设 ${EMOJI.length} + 自定义 ${emojiCustom.list().length} 个 emoji`)
           : batch ? `已选 ${sel.size} / ${medias.length}` : `共 ${medias.length} 个表情` }));
       const acts = el('div', { class: 'row', style: { gap: '6px' } });
       if (isSticker && batch) {
@@ -1304,12 +1308,32 @@ export default async function pageChat(view) {
 
       /* ---- 内容区 ---- */
       if (!isSticker) {
-        /* 颜文字 / emoji：内置词库展示（TA 按回话参数的概率使用） */
-        node.appendChild(el('div', { class: 'hint', style: { margin: '0 14px 8px' }, text:
-          cat === 'kaomoji'
-            ? '这些颜文字 TA 会按「回话参数 → 颜文字附加概率」附在消息句尾。'
-            : '这些 emoji TA 会按「回话参数 → Emoji 概率」插进文字消息里。' }));
-        if (cat === 'kaomoji') {
+        const isKm = cat === 'kaomoji';
+        /* 子分类：系统预设字卡 / 自定义字卡（和字卡库同一套数据） */
+        const sub = el('div', { class: 'chips', style: { margin: '0 14px 8px', gap: '8px' } });
+        [['preset', '系统预设字卡'], ['custom', '自定义字卡']].forEach(([k, label]) => {
+          sub.appendChild(el('button', {
+            class: 'chip' + (emoSub === k ? ' on' : ''),
+            onclick: () => { if (emoSub === k) return; emoSub = k; render(); }
+          }, [label]));
+        });
+        node.appendChild(sub);
+
+        if (emoSub === 'custom') {
+          const arr = isKm ? kaomojiCustom.list() : emojiCustom.list();
+          node.appendChild(el('div', { class: 'hint', style: { margin: '0 14px 8px' }, text:
+            '和字卡库「' + (isKm ? '颜文字' : 'emoji') + ' → 自定义字卡」是同一套数据，TA 抽取时会和系统预设合在一起；在字卡库里添加或删除。' }));
+          if (!arr.length) {
+            node.appendChild(el('div', { class: 'empty', style: { margin: '0 14px 12px' } }, [
+              el('div', { class: 'e-h', text: isKm ? '还没有自定义颜文字' : '还没有自定义 emoji' }),
+              el('div', { class: 'e-p', text: '去 字卡库 → ' + (isKm ? '颜文字' : 'emoji') + ' → 自定义字卡 里添加' })
+            ]));
+          } else {
+            const chips = el('div', { class: 'emo-chips', style: { margin: '0 14px 12px' } });
+            arr.forEach((t) => chips.appendChild(el('span', { class: 'emo-chip', text: t })));
+            node.appendChild(chips);
+          }
+        } else if (isKm) {
           const wrapAll = el('div', { style: { padding: '2px 14px 12px' } });
           KAOMOJI_GROUPS.forEach((g) => {
             wrapAll.appendChild(el('div', { class: 'pk-group', text: g.name }));
