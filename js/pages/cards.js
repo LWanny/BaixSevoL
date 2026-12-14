@@ -7,10 +7,13 @@ import { all, put, del, bulkPut, count } from '../store.js';
 import { go } from '../router.js';
 import { saveMedia, mediaURL, probeDuration } from '../media.js';
 import { sheet, actionSheet, confirmBox, toast, alertBox } from '../ui.js';
+import { KAOMOJI, EMOJI } from '../engine.js';
+import { patList, savePats } from '../patLib.js';
 
 let groups = [];
 let cards = [];
 let curGroup = 'all';
+let cat = 'main';   // 系统大分类：main 主字卡 / kaomoji 颜文字 / emoji / pat 拍一拍 / voice 语音
 let query = '';
 let selected = new Set();
 let sortByCount = false;
@@ -47,6 +50,22 @@ function renderKeepScroll() {
 function render(view) {
   view.innerHTML = '';
   const wrap = el('div', { class: 'page tight' });
+
+  /* 系统大分类：主字卡 / 颜文字 / emoji / 拍一拍 / 语音 */
+  const cats = el('div', { class: 'chips lib-tabs', style: { padding: '10px 14px 0' } });
+  [['main', '主字卡'], ['kaomoji', '颜文字'], ['emoji', 'emoji'], ['pat', '拍一拍'], ['voice', '语音']].forEach(([k, label]) => {
+    cats.appendChild(el('button', {
+      class: 'chip' + (cat === k ? ' on' : ''),
+      onclick: () => { if (cat === k) return; cat = k; render(document.getElementById('view')); }
+    }, [label]));
+  });
+  wrap.appendChild(cats);
+
+  if (cat !== 'main') {
+    wrap.appendChild(renderCat(cat));
+    view.appendChild(wrap);
+    return;
+  }
 
   /* 分组标签 */
   const tabs = el('div', { class: 'gtabs', style: { padding: '12px 14px 6px' } });
@@ -174,6 +193,72 @@ function render(view) {
     selbar.appendChild(el('button', { class: 'btn sm', onclick: batchEdit }, ['批量改内容']));
     selbar.appendChild(el('button', { class: 'btn sm danger', onclick: batchDelete }, ['删除']));
   }
+}
+
+/* 系统大分类内容（颜文字 / emoji / 拍一拍 / 语音） */
+function renderCat(kind) {
+  const box = el('div', { style: { padding: '10px 14px 14px' } });
+  if (kind === 'kaomoji') {
+    box.appendChild(el('div', { class: 'hint', text: 'TA 内置的颜文字，按「回话参数 → 颜文字附加概率」附在消息句尾。' }));
+    const chips = el('div', { class: 'emo-chips', style: { marginTop: '10px' } });
+    KAOMOJI.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k })));
+    box.appendChild(chips);
+  } else if (kind === 'emoji') {
+    box.appendChild(el('div', { class: 'hint', text: 'TA 内置的 emoji，按「回话参数 → Emoji 概率」插进文字消息。' }));
+    const grid = el('div', { class: 'picker', style: { marginTop: '10px', maxHeight: 'none' } });
+    EMOJI.forEach((e) => grid.appendChild(el('div', { class: 'pk-emoji', text: e })));
+    box.appendChild(grid);
+  } else if (kind === 'pat') {
+    box.appendChild(el('div', { class: 'hint', text: 'TA 拍一拍你时的文案，按「回话参数 → 拍一拍概率」触发，发送时随机抽一条；清空则回落内置默认。' }));
+    const input = el('input', { class: 'input', placeholder: '写一条拍一拍文案，例如：TA 轻轻拍了拍你的头' });
+    box.appendChild(el('div', { class: 'field', style: { marginTop: '10px' } }, [
+      input,
+      el('button', { class: 'btn sm primary', style: { marginTop: '8px' }, onclick: () => {
+        const v = input.value.trim();
+        if (!v) return toast('先写点什么');
+        savePats(patList().concat([v]));
+        input.value = '';
+        toast('已加入拍一拍文案');
+        render(document.getElementById('view'));
+      } }, ['添加'])
+    ]));
+    const list = el('div', { class: 'card flush', style: { marginTop: '10px' } });
+    patList().forEach((t) => {
+      list.appendChild(el('div', { class: 'card-item' }, [
+        el('div', { class: 'ct' }, [el('span', { text: t })]),
+        el('button', { class: 'btn sm', style: { color: 'var(--danger)' }, onclick: () => {
+          savePats(patList().filter((x) => x !== t));
+          render(document.getElementById('view'));
+        } }, ['删除'])
+      ]));
+    });
+    box.appendChild(list);
+  } else if (kind === 'voice') {
+    const vs = cards.filter((c) => c.kind === 'voice');
+    box.appendChild(el('div', { class: 'hint', text: '语音字卡（导入 mp3 的那种），TA 按「回话参数 → 语音概率」独立发出。点右上角「新建字卡」，把类型选成「语音」就能加新的。' }));
+    if (!vs.length) {
+      box.appendChild(el('div', { class: 'empty', style: { marginTop: '10px' } }, [
+        el('div', { class: 'e-h', text: '还没有语音字卡' }),
+        el('div', { class: 'e-p', text: '点右上角「新建字卡」，类型选「语音」，导入一段 mp3' })
+      ]));
+    } else {
+      const list = el('div', { class: 'card flush', style: { marginTop: '10px' } });
+      vs.forEach((c) => {
+        list.appendChild(el('div', { class: 'card-item', onclick: () => editCard(c) }, [
+          el('div', { class: 'ct' }, [
+            el('span', { text: '[语音字卡]' }),
+            el('div', { class: 'row', style: { gap: '6px', marginTop: '5px' } }, [
+              el('span', { class: 'badge', text: '语音' }),
+              c.enabled ? null : el('span', { class: 'badge warn', text: '已停用' }),
+              el('span', { class: 'cn', text: '用 ' + (c.count || 0) + ' 次' })
+            ])
+          ])
+        ]));
+      });
+      box.appendChild(list);
+    }
+  }
+  return box;
 }
 
 function gTab(name, id, n) {

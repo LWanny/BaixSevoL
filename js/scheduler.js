@@ -93,7 +93,8 @@ async function runSteps(steps) {
       continue;
     }
     if (s.kind === 'pat') {
-      await addMessage({ role: 'sys', type: 'sys', text: 'TA 拍了拍你' });
+      const { pickPat } = await import('./patLib.js');
+      await addMessage({ role: 'sys', type: 'sys', text: pickPat() });
       continue;
     }
     if (s.kind === 'call-request') {
