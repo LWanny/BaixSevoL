@@ -176,7 +176,7 @@ export function startNicknameAI() {
   timer = setInterval(tick, 7 * 60 * 1000);
 }
 
-/** 设置页「试一次」：不掷概率、不占当天次数，跑第一个已打开的行为 */
+/** 设置页「试一次」：不掷概率、不占当天次数，随机跑一个已打开的行为（没换成再随机试下一个） */
 export async function swapDemo() {
   const p = state.role.params;
   const jobs = [
@@ -187,6 +187,11 @@ export async function swapDemo() {
   ];
   const on = jobs.filter(([en]) => en);
   if (!on.length) return null;
+  /* Fisher-Yates 洗牌：四种行为随机顺序逐个尝试，避免永远只执行第一种 */
+  for (let i = on.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [on[i], on[j]] = [on[j], on[i]];
+  }
   for (const [, fn, label] of on) {
     if (await fn()) return '已执行：TA' + label;
   }
