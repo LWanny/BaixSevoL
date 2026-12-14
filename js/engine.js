@@ -152,13 +152,14 @@ const DEFAULT_JOIN_SEPS = [
 /* ---------- 单条消息 ---------- */
 
 /** 字卡占位符："t" → TA 的昵称，"u" → 我的昵称。
-    发送时替换成当时的昵称并随消息落库（历史消息不跟随之后改名）；英文/中文双引号都认 */
+    发送时替换成当时的昵称并随消息落库（历史消息不跟随之后改名）；
+    中英双引号、中英单引号包住的 t/u 都认，如 "t" “t” 't' 't' */
 export function fillNick(text) {
   if (!text || typeof text !== 'string') return text;
-  if (!text.includes('"') && !text.includes('“') && !text.includes('”')) return text;
+  if (!/["“”'‘’]/.test(text)) return text;
   const ta = state.role.name || 'TA';
   const me = state.role.chatNicknameMe || '我';
-  return text.replace(/[“"]t[”"]/g, ta).replace(/[“"]u[”"]/g, me);
+  return text.replace(/["“”'‘’]t["“”'‘’]/g, ta).replace(/["“”'‘’]u["“”'‘’]/g, me);
 }
 
 async function buildOne(pool, params) {

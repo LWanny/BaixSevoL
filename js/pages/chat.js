@@ -19,6 +19,7 @@ import { createFreeCanvas, GRAFITTI_W, GRAFITTI_H } from '../graffiti.js';
 import { bgAdjust, openHsvSheet } from './skin.js';   // 聊天装扮面板复用（原装扮页功能）
 import { applyTaRename, applyTaAvatar, applyTaSelfRename, applyTaSelfAvatar } from '../nicknameAI.js';
 import { makeZip, readZip } from '../zip.js';
+import { fillNick } from '../engine.js';   // 字卡占位符渲染兜底：旧消息落库时没替换的，显示时补上
 
 let cleanups = [];
 
@@ -264,7 +265,7 @@ export default async function pageChat(view) {
   let menuLayer = null;
   let mbCount = null;
   const TYPE_LABEL = { image: '[图片]', sticker: '[表情]', voice: '[语音]', dice: '[骰子]', graffiti: '[涂鸦]', link: '[链接]', transfer: '[转账]', packet: '[红包]', call: '[通话]' };
-  const msgSnippet = (m) => (m.text || '').trim() || TYPE_LABEL[m.type] || '[消息]';
+  const msgSnippet = (m) => fillNick((m.text || '').trim() || TYPE_LABEL[m.type] || '[消息]');
 
   /* 引用预览条 */
   function paintQuoteStrip() {
@@ -802,7 +803,7 @@ export default async function pageChat(view) {
         line.textContent = m.pinyin || '';
       }
       content.appendChild(line);
-      content.appendChild(el('div', { class: 'py-text', text: m.text || '' }));
+      content.appendChild(el('div', { class: 'py-text', text: fillNick(m.text || '') }));
     } else if (m.type === 'graffiti') {
       content.classList.add('chat-graffiti');
       const img = el('img', { alt: '涂鸦' });
@@ -985,11 +986,11 @@ export default async function pageChat(view) {
       const line = el('span', { class: 'frag-line' });
       m.segs.forEach((t, i) => {
         if (i) line.appendChild(el('span', { class: 'frag-sep', text: m.seps[i - 1] }));
-        line.appendChild(el('span', { class: 'frag-u', text: t }));
+        line.appendChild(el('span', { class: 'frag-u', text: fillNick(t) }));
       });
       content.appendChild(line);
     } else {
-      content.appendChild(el('span', { text: m.text || '' }));
+      content.appendChild(el('span', { text: fillNick(m.text || '') }));
     }
 
     /* 情绪字卡：气泡下方依次附带的 情绪/心意/交流意图 小标签（纯展示）。
