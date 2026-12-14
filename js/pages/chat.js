@@ -1222,8 +1222,12 @@ export default async function pageChat(view) {
   async function openStickerPicker() {
     const srcOf = (o) => (o === 'ta' ? 'ta-library' : 'library');
     let owner = 'me';              // 'me' 我的表情库 / 'ta' Ta的表情库
-    const loadMedias = async () =>
-      (await all('media')).filter((m) => m.source === srcOf(owner) && m.type === 'image');
+    const loadMedias = async () => {
+      /* 头像库里的头像不进表情包：排除 avatarPool 引用的 media（兼容历史数据） */
+      const [medias, pool] = await Promise.all([all('media'), all('avatarPool')]);
+      const avatarIds = new Set(pool.map((r) => r.mediaId).filter(Boolean));
+      return medias.filter((m) => m.source === srcOf(owner) && m.type === 'image' && !avatarIds.has(m.id));
+    };
     let medias = await loadMedias();
     let batch = false;
     const sel = new Set();

@@ -253,7 +253,7 @@ async function openAddAv(role) {
   let ok = 0;
   for (const f of list) {
     let out; try { out = await compressImage(f, 512, 0.85); } catch { out = { blob: f, w: 0, h: 0 }; }
-    const mediaId = await saveMedia(out.blob, { type: 'image', w: out.w, h: out.h, source: 'library', name: f.name });
+    const mediaId = await saveMedia(out.blob, { type: 'image', w: out.w, h: out.h, source: 'avatar-lib', name: f.name });
     await put('avatarPool', { id: uid(), role, mediaId, ts: Date.now() });
     ok++;
   }
