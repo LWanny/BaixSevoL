@@ -21,6 +21,7 @@ import { applyTaRename, applyTaAvatar, applyTaSelfRename, applyTaSelfAvatar } fr
 import { makeZip, readZip } from '../zip.js';
 import { fillNick, KAOMOJI_GROUPS, EMOJI_GROUPS, KAOMOJI, EMOJI } from '../engine.js';   // 占位符兜底 + TA 表情库的颜文字/emoji 词库
 import { kaomojiCustom, emojiCustom } from '../txtLib.js';
+import { patPresets, patCustoms, mePatPresets, mePatCustoms, addMePat, removeMePat, getMePatSel, setMePatSel } from '../patLib.js';
 
 let cleanups = [];
 
@@ -1460,7 +1461,7 @@ export default async function pageChat(view) {
       { label: '通话',   icon: 'IC-CHT-012', onSelect: openCallMenu },
       { label: '一起听', icon: 'IC-MIO-031', onSelect: () => go('/music') },
       { label: '语音',   icon: 'IC-CHT-003', onSelect: sendVoice },
-      { label: '拍一拍', icon: 'IC-CHT-011', onSelect: patTa }
+      { label: '拍一拍', icon: 'IC-CHT-011', onSelect: openPatPicker }
     ];
     const grid = el('div', { class: 'plus-grid' });
     items.forEach((it) => grid.appendChild(el('button', {
@@ -2070,7 +2071,7 @@ export default async function pageChat(view) {
       { label: '让他截图发朋友圈', icon: 'IC-MOM-001', onSelect: taShotMoments },
       { label: '我的表情库', icon: 'IC-CHT-008', onSelect: openStickerPicker },
       { label: '让 TA 随机发一张字卡', icon: 'IC-CRD-002', onSelect: forceRandomCard },
-      { label: '拍一拍', icon: 'IC-CHT-011', onSelect: patTa },
+      { label: '拍一拍', icon: 'IC-CHT-011', onSelect: openPatPicker },
       { label: '通话记录', icon: 'IC-MIO-018', onSelect: () => callHistory() },
       { label: '发送语音', icon: 'IC-CHT-003', onSelect: sendVoice },
       { label: '他的相册', icon: 'IC-MIO-015', onSelect: () => go('/album?from=ta') },
@@ -2101,10 +2102,92 @@ export default async function pageChat(view) {
   }
 
   async function patTa() {
-    await sched.addMessage({ role: 'sys', type: 'sys', text: '你拍了拍 TA' });
+    /* 我在拍一拍面板里选中的文案（"t" 替换成 TA 的昵称）；没选过用默认 */
+    const sel = getMePatSel();
+    await sched.addMessage({ role: 'sys', type: 'sys', text: sel ? fillNick(sel) : '你拍了拍 TA' });
   }
   async function patMe() {
     await sched.addMessage({ role: 'sys', type: 'sys', text: '你拍了拍自己' });
+  }
+
+  /* ---------------- 拍一拍选择面板 ----------------
+     「更多 → 拍一拍」打开：Ta 的拍一拍（TA 拍我时随机用）/ 我的拍一拍（选好双击 TA 头像就发这条）。 */
+  function openPatPicker() {
+    let tab = 'ta';
+    const node = el('div');
+
+    function taRow(t, badge) {
+      return el('div', { class: 'card-item' }, [
+        el('div', { class: 'ct' }, [
+          el('span', { text: t }),
+          el('div', { class: 'row', style: { gap: '6px', marginTop: '5px' } }, [el('span', { class: 'badge', text: badge })])
+        ])
+      ]);
+    }
+    function meRow(t, badge, sel, removable) {
+      const chosen = sel === t;
+      return el('div', { class: 'card-item', onclick: async () => {
+        setMePatSel(t);
+        toast('已选择：' + t);
+        render();
+      } }, [
+        el('div', { class: 'ct' }, [
+          el('span', { text: t }),
+          el('div', { class: 'row', style: { gap: '6px', marginTop: '5px' } }, [
+            el('span', { class: 'badge', text: badge }),
+            chosen ? el('span', { class: 'badge', style: { color: 'var(--primary)', borderColor: 'var(--primary)' }, text: '已选择' }) : null,
+            removable ? el('button', { class: 'btn sm', style: { color: 'var(--danger)' }, onclick: (e) => {
+              e.stopPropagation();
+              removeMePat(t);
+              if (getMePatSel() === t) setMePatSel(null);
+              render();
+            } }, ['删除']) : null
+          ])
+        ])
+      ]);
+    }
+
+    function render() {
+      node.innerHTML = '';
+      const tabs = el('div', { class: 'chips', style: { gap: '8px', marginBottom: '10px' } });
+      [['ta', 'Ta 的拍一拍'], ['me', '我的拍一拍']].forEach(([k, label]) => {
+        tabs.appendChild(el('button', { class: 'chip' + (tab === k ? ' on' : ''), onclick: () => { tab = k; render(); } }, [label]));
+      });
+      node.appendChild(tabs);
+
+      if (tab === 'ta') {
+        node.appendChild(el('div', { class: 'hint', text: 'TA 拍一拍你时会从这里随机抽一条；要添加/删除自定义文案，去 字卡库 → 拍一拍 → 自定义字卡。' }));
+        const list = el('div', { class: 'card flush', style: { marginTop: '10px' } });
+        patPresets().forEach((t) => list.appendChild(taRow(t, '预设')));
+        patCustoms().forEach((t) => list.appendChild(taRow(t, '自定义')));
+        node.appendChild(list);
+      } else {
+        const sel = getMePatSel();
+        node.appendChild(el('div', { class: 'hint', text: '点一条选好，之后双击 TA 的头像就发这条；文案里的 "t" 会替换成 TA 的昵称。没选过就是默认的「你拍了拍 TA」。' }));
+        const list = el('div', { class: 'card flush', style: { marginTop: '10px' } });
+        mePatPresets().forEach((t) => list.appendChild(meRow(t, '预设', sel, false)));
+        mePatCustoms().forEach((t) => list.appendChild(meRow(t, '自定义', sel, true)));
+        node.appendChild(list);
+
+        const input = el('input', { class: 'input', placeholder: '写一条我的拍一拍，例如：你揉了揉 "t" 的头发' });
+        node.appendChild(el('div', { class: 'field', style: { marginTop: '10px' } }, [
+          input,
+          el('button', { class: 'btn sm primary', style: { marginTop: '8px' }, onclick: () => {
+            const v = input.value.trim();
+            if (!v) return toast('先写点什么');
+            addMePat(v);
+            toast('已加入我的拍一拍');
+            render();
+          } }, ['添加'])
+        ]));
+        if (sel) {
+          node.appendChild(el('button', { class: 'btn sm block', style: { marginTop: '8px' }, onclick: () => { setMePatSel(null); toast('已恢复默认'); render(); } }, ['恢复默认「你拍了拍 TA」']));
+        }
+      }
+    }
+
+    render();
+    sheet({ title: '拍一拍', node });
   }
 
   /* ---------------- 语音 ----------------
@@ -2374,7 +2457,7 @@ export default async function pageChat(view) {
       node,
       actions: [
         { label: '让 TA 随机发一张字卡', icon: 'IC-CRD-002', onSelect: forceRandomCard },
-        { label: '拍一拍', icon: 'IC-CHT-011', onSelect: patTa },
+        { label: '拍一拍', icon: 'IC-CHT-011', onSelect: openPatPicker },
         { label: '编辑角色', icon: 'IC-MIO-014', onSelect: () => go('/role') }
       ]
     });

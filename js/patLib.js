@@ -53,3 +53,54 @@ export function pickPat() {
   const l = patList();
   return l[Math.floor(Math.random() * l.length)] || 'TA 拍了拍你';
 }
+
+/* ================= 我的拍一拍（我拍 TA 用的文案） =================
+   「更多 → 拍一拍」面板里选一条，之后双击 TA 头像就发选中的那条。
+   文案里的 "t" 会替换成 TA 的昵称（聊天页 patTa 里做）。 */
+
+const ME_KEY = 'zkcx.pat.me.v1';
+const ME_SEL_KEY = 'zkcx.pat.me.sel.v1';
+const ME_PRESETS = ['你拍了拍 TA', '你轻轻拍了拍 TA 的头', '你悄悄戳了戳 TA'];
+
+let meCache = null;
+let meSel = null;
+
+export function mePatPresets() { return [...ME_PRESETS]; }
+export function mePatCustoms() {
+  if (meCache) return meCache;
+  let saved = null;
+  try {
+    const raw = JSON.parse(localStorage.getItem(ME_KEY) || 'null');
+    if (Array.isArray(raw)) saved = raw.filter((x) => typeof x === 'string' && x.trim());
+  } catch { /* ignore */ }
+  meCache = saved || [];
+  return meCache;
+}
+export function addMePat(text) {
+  const t = String(text || '').trim();
+  if (!t) return;
+  const l = mePatCustoms();
+  if (!l.includes(t)) {
+    meCache = l.concat([t]);
+    try { localStorage.setItem(ME_KEY, JSON.stringify(meCache)); } catch { /* ignore */ }
+  }
+}
+export function removeMePat(text) {
+  meCache = mePatCustoms().filter((x) => x !== text);
+  try { localStorage.setItem(ME_KEY, JSON.stringify(meCache)); } catch { /* ignore */ }
+}
+export function mePatList() { return [...ME_PRESETS, ...mePatCustoms()]; }
+
+/** 我当前选中的拍一拍（null = 用默认「你拍了拍 TA」） */
+export function getMePatSel() {
+  if (meSel !== null) return meSel;
+  try { meSel = localStorage.getItem(ME_SEL_KEY) || null; } catch { meSel = null; }
+  return meSel;
+}
+export function setMePatSel(t) {
+  meSel = t || null;
+  try {
+    if (meSel) localStorage.setItem(ME_SEL_KEY, meSel);
+    else localStorage.removeItem(ME_SEL_KEY);
+  } catch { /* ignore */ }
+}
