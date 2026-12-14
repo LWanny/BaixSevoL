@@ -1212,6 +1212,13 @@ export default async function pageChat(view) {
     await sched.replyTo(m);
   }
 
+  /** 从表情面板点颜文字/emoji 直接发送（借用 TA 的表情库） */
+  async function sendPanelText(t) {
+    const m = await sched.addMessage({ role: 'me', type: 'text', text: t, quoteId: pendingQuote ? pendingQuote.id : null });
+    pendingQuote = null; paintQuoteStrip();
+    await sched.replyTo(m);
+  }
+
   async function openStickerPicker() {
     const srcOf = (o) => (o === 'ta' ? 'ta-library' : 'library');
     let owner = 'me';              // 'me' 我的表情库 / 'ta' Ta的表情库
@@ -1251,8 +1258,8 @@ export default async function pageChat(view) {
       });
       node.appendChild(tabs);
 
-      /* ---- TA 表情库三分类：表情包 / 颜文字 / emoji ---- */
-      if (owner === 'ta') {
+      /* ---- 表情库三分类：表情包 / 颜文字 / emoji（我的库和 TA 的库都有；TA 的我也能借用） ---- */
+      {
         const cats = el('div', { class: 'chips lib-tabs', style: { paddingTop: '2px' } });
         [['sticker', '表情包'], ['kaomoji', '颜文字'], ['emoji', 'emoji']].forEach(([k, label]) => {
           cats.appendChild(el('button', {
@@ -1322,7 +1329,7 @@ export default async function pageChat(view) {
         if (emoSub === 'custom') {
           const arr = isKm ? kaomojiCustom.list() : emojiCustom.list();
           node.appendChild(el('div', { class: 'hint', style: { margin: '0 14px 8px' }, text:
-            '和字卡库「' + (isKm ? '颜文字' : 'emoji') + ' → 自定义字卡」是同一套数据，TA 抽取时会和系统预设合在一起；在字卡库里添加或删除。' }));
+            '和字卡库「' + (isKm ? '颜文字' : 'emoji') + ' → 自定义字卡」是同一套数据；点一下直接发出去，TA 抽取时也会和系统预设合在一起用。' }));
           if (!arr.length) {
             node.appendChild(el('div', { class: 'empty', style: { margin: '0 14px 12px' } }, [
               el('div', { class: 'e-h', text: isKm ? '还没有自定义颜文字' : '还没有自定义 emoji' }),
@@ -1330,29 +1337,33 @@ export default async function pageChat(view) {
             ]));
           } else {
             const chips = el('div', { class: 'emo-chips', style: { margin: '0 14px 12px' } });
-            arr.forEach((t) => chips.appendChild(el('span', { class: 'emo-chip', text: t })));
+            arr.forEach((t) => chips.appendChild(el('span', { class: 'emo-chip', text: t, onclick: () => { ctlRef.close(); sendPanelText(t); } })));
             node.appendChild(chips);
           }
         } else if (isKm) {
           const wrapAll = el('div', { style: { padding: '2px 14px 12px' } });
+          node.appendChild(el('div', { class: 'hint', style: { margin: '0 14px 8px' }, text:
+            '点一下颜文字直接发出去；TA 自己也会按「回话参数 → 颜文字附加概率」随机抽一条附在句尾。' }));
           KAOMOJI_GROUPS.forEach((g) => {
             wrapAll.appendChild(el('div', { class: 'pk-group', text: g.name }));
             const chips = el('div', { class: 'emo-chips', style: { marginBottom: '10px' } });
-            g.items.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k })));
+            g.items.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k, onclick: () => { ctlRef.close(); sendPanelText(k); } })));
             wrapAll.appendChild(chips);
           });
           node.appendChild(wrapAll);
         } else {
           const wrapAll = el('div', { style: { padding: '2px 14px 12px' } });
+          node.appendChild(el('div', { class: 'hint', style: { margin: '0 14px 8px' }, text:
+            '点一下 emoji 直接发出去；TA 自己也会按「回话参数 → Emoji 概率」随机抽 1~3 个插进消息。' }));
           EMOJI_GROUPS.forEach((g) => {
             wrapAll.appendChild(el('div', { class: 'pk-group', text: g.name }));
             if (g.name === 'emoji组合') {
               const chips = el('div', { class: 'emo-chips', style: { marginBottom: '10px' } });
-              g.items.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k })));
+              g.items.forEach((k) => chips.appendChild(el('span', { class: 'emo-chip', text: k, onclick: () => { ctlRef.close(); sendPanelText(k); } })));
               wrapAll.appendChild(chips);
             } else {
               const grid = el('div', { class: 'picker', style: { maxHeight: 'none', gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))', marginBottom: '10px' } });
-              g.items.forEach((e) => grid.appendChild(el('div', { class: 'pk-emoji', text: e })));
+              g.items.forEach((e) => grid.appendChild(el('div', { class: 'pk-emoji', text: e, onclick: () => { ctlRef.close(); sendPanelText(e); } })));
               wrapAll.appendChild(grid);
             }
           });
@@ -1377,10 +1388,7 @@ export default async function pageChat(view) {
             } }, [img, el('span', { class: 'pick-check' + (on ? ' on' : '') })]);
             grid.appendChild(cell);
           } else {
-            img.onclick = () => {
-              if (owner === 'ta') { toast('这是 TA 的表情包，TA 会自己发'); return; }
-              ctlRef.close(); sendSticker(md.id);
-            };
+            img.onclick = () => { ctlRef.close(); sendSticker(md.id); };
             grid.appendChild(img);
           }
         });
