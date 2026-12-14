@@ -1207,6 +1207,47 @@ export default async function pageChat(view) {
     await sched.replyTo(m);
   }
 
+  /* 相册入口：先选来源——我的相册（网站相册里挑一张发）/ 手机相册（文件选择器直接挑） */
+  function openAlbumPicker() {
+    const node = el('div');
+    node.appendChild(el('div', { class: 'hint', style: { margin: '0 12px 10px' }, text: '从哪里挑图片？' }));
+    node.appendChild(el('div', { style: { padding: '0 12px 14px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' } }, [
+      el('button', { class: 'btn', onclick: () => { ctl.close(); openMyAlbumPick(); } }, ['我的相册']),
+      el('button', { class: 'btn', onclick: () => { ctl.close(); sendImage(); } }, ['手机相册'])
+    ]));
+    const ctl = sheet({ title: '相册', node, actions: [] });
+  }
+
+  /* 从「我的相册」（网站相册）里挑一张照片直接发送 */
+  async function openMyAlbumPick() {
+    const rows = (await all('photos'))
+      .filter((r) => r.owner === 'me' && r.mediaId && !r.isVideo && !r.videoId)
+      .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const node = el('div');
+    if (!rows.length) {
+      node.appendChild(el('div', { class: 'empty', style: { padding: '22px' } }, [
+        el('div', { class: 'e-h', text: '我的相册还是空的' }),
+        el('div', { class: 'e-p', text: '先在 我的 → 相册 里导入照片，或用「手机相册」直接挑' })
+      ]));
+    } else {
+      node.appendChild(el('div', { class: 'hint', style: { margin: '0 12px 8px' }, text: `共 ${rows.length} 张 · 点一张直接发送` }));
+      const grid = el('div', { class: 'picker', style: { margin: '0 12px' } });
+      rows.forEach((r) => {
+        const img = el('img', { alt: '照片' });
+        mediaURL(r.mediaId).then((u) => { if (u) img.src = u; });
+        img.onclick = async () => {
+          ctl.close();
+          const m = await sched.addMessage({ role: 'me', type: 'image', mediaId: r.mediaId, quoteId: pendingQuote ? pendingQuote.id : null });
+          pendingQuote = null; paintQuoteStrip();
+          await sched.replyTo(m);
+        };
+        grid.appendChild(img);
+      });
+      node.appendChild(grid);
+    }
+    const ctl = sheet({ title: '我的相册', node, actions: [] });
+  }
+
   async function sendSticker(mediaId) {
     const m = await sched.addMessage({ role: 'me', type: 'sticker', mediaId, quoteId: pendingQuote ? pendingQuote.id : null });
     pendingQuote = null; paintQuoteStrip();
@@ -1452,7 +1493,7 @@ export default async function pageChat(view) {
       { label: '问问TA', icon: 'IC-MIO-004', onSelect: openAskSheet },
       { label: '昵称 / 头像库', icon: 'IC-MIO-020', onSelect: () => go('/avatarLib') },
       { label: '涂鸦',   icon: 'IC-MOM-005', onSelect: openGraffitiSheet },
-      { label: '相册',   icon: 'IC-MIO-015', onSelect: sendImage },
+      { label: '相册',   icon: 'IC-MIO-015', onSelect: openAlbumPicker },
       { label: '链接',   icon: 'IC-MIO-046', onSelect: sendLink },
       { label: '表情包', icon: 'IC-CHT-008', onSelect: openStickerPicker },
       { label: '转账',   icon: 'IC-CHT-015', onSelect: sendTransfer },
