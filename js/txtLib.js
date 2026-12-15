@@ -24,3 +24,7 @@ function lib(key) {
 
 export const kaomojiCustom = lib('zkcx.kaomoji.custom.v1');
 export const emojiCustom = lib('zkcx.emoji.custom.v1');
+
+/* 「我的表情库」里我自己的颜文字/emoji：独立于字卡库，默认为空 */
+export const meKaomoji = lib('zkcx.meKaomoji.v1');
+export const meEmoji = lib('zkcx.meEmoji.v1');

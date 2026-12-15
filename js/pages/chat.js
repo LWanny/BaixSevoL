@@ -20,7 +20,7 @@ import { bgAdjust, openHsvSheet } from './skin.js';   // 聊天装扮面板复�
 import { applyTaRename, applyTaAvatar, applyTaSelfRename, applyTaSelfAvatar } from '../nicknameAI.js';
 import { makeZip, readZip } from '../zip.js';
 import { fillNick, KAOMOJI_GROUPS, EMOJI_GROUPS, KAOMOJI, EMOJI } from '../engine.js';   // 占位符兜底 + TA 表情库的颜文字/emoji 词库
-import { kaomojiCustom, emojiCustom } from '../txtLib.js';
+import { kaomojiCustom, emojiCustom, meKaomoji, meEmoji } from '../txtLib.js';
 import { patPresets, patCustoms, mePatPresets, mePatCustoms, addMePat, removeMePat, getMePatSel, setMePatSel } from '../patLib.js';
 
 let cleanups = [];
@@ -1333,9 +1333,11 @@ export default async function pageChat(view) {
       const bar = el('div', { class: 'lib-bar' });
       bar.appendChild(el('div', { class: 'lib-count', text:
         !isSticker
-          ? (cat === 'kaomoji'
-              ? `预设 ${KAOMOJI.length} + 自定义 ${kaomojiCustom.list().length} 个颜文字`
-              : `预设 ${EMOJI.length} + 自定义 ${emojiCustom.list().length} 个 emoji`)
+          ? (owner === 'me'
+              ? `我的 · ${(cat === 'kaomoji' ? meKaomoji : meEmoji).list().length} 条`
+              : (cat === 'kaomoji'
+                  ? `预设 ${KAOMOJI.length} + 自定义 ${kaomojiCustom.list().length} 个颜文字`
+                  : `预设 ${EMOJI.length} + 自定义 ${emojiCustom.list().length} 个 emoji`))
           : batch ? `已选 ${sel.size} / ${medias.length}` : `共 ${medias.length} 个表情` }));
       const acts = el('div', { class: 'row', style: { gap: '6px' } });
       if (isSticker && batch) {
@@ -1374,7 +1376,29 @@ export default async function pageChat(view) {
       /* ---- 内容区 ---- */
       if (!isSticker) {
         const isKm = cat === 'kaomoji';
-        /* 子分类：系统预设字卡 / 自定义字卡（和字卡库同一套数据） */
+        if (owner === 'me') {
+          /* 我的颜文字/emoji：独立于字卡库（默认为空），点一下直接发出去 */
+          node.appendChild(el('div', { class: 'hint', style: { margin: '0 14px 8px' }, text:
+            `我自己的${isKm ? '颜文字' : 'emoji'}，和字卡库不绑定、默认为空；点一下直接发出去。` }));
+          const lib = isKm ? meKaomoji : meEmoji;
+          const arr = lib.list();
+          if (!arr.length) {
+            node.appendChild(el('div', { class: 'empty', style: { margin: '0 14px 12px' } }, [
+              el('div', { class: 'e-h', text: isKm ? '还没有我的颜文字' : '还没有我的 emoji' }),
+              el('div', { class: 'e-p', text: '点下方「添加 / 管理」写一条，之后点它就能直接发' })
+            ]));
+          } else if (isKm) {
+            const chips = el('div', { class: 'emo-chips', style: { margin: '0 14px 12px' } });
+            arr.forEach((t) => chips.appendChild(el('span', { class: 'emo-chip', text: t, onclick: () => { ctlRef.close(); sendPanelText(t); } })));
+            node.appendChild(chips);
+          } else {
+            const grid = el('div', { class: 'picker', style: { margin: '0 14px', gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))' } });
+            arr.forEach((t) => grid.appendChild(el('div', { class: 'pk-emoji', text: t, onclick: () => { ctlRef.close(); sendPanelText(t); } })));
+            node.appendChild(grid);
+          }
+          node.appendChild(el('button', { class: 'btn block', style: { marginTop: '12px' }, onclick: () => openMeTextLibSheet(lib, isKm) }, ['添加 / 管理']));
+        } else {
+        /* 子分类：系统预设字卡 / 自定义字卡（TA 的库，和字卡库同一套数据） */
         const sub = el('div', { class: 'chips', style: { margin: '0 14px 8px', gap: '8px' } });
         [['preset', '系统预设字卡'], ['custom', '自定义字卡']].forEach(([k, label]) => {
           sub.appendChild(el('button', {
@@ -1426,6 +1450,7 @@ export default async function pageChat(view) {
             }
           });
           node.appendChild(wrapAll);
+        }
         }
       } else if (!medias.length) {
         node.appendChild(el('div', { class: 'empty', style: { padding: '22px' } }, [
@@ -2242,6 +2267,42 @@ export default async function pageChat(view) {
 
     render();
     sheet({ title: '拍一拍', node });
+  }
+
+  /* 我的颜文字/emoji 添加与管理（独立于字卡库，默认为空） */
+  function openMeTextLibSheet(lib, isKm) {
+    const node = el('div');
+    function render() {
+      node.innerHTML = '';
+      const input = el('input', { class: 'input', placeholder: isKm ? '写一个颜文字，例如：(๑•́ ₃ •̀๑)' : '输入一个 emoji，例如：🫶' });
+      node.appendChild(el('div', { class: 'field' }, [
+        input,
+        el('button', { class: 'btn sm primary', style: { marginTop: '8px' }, onclick: () => {
+          const v = input.value.trim();
+          if (!v) return toast('先写点什么');
+          if (lib.list().includes(v)) { toast('已经有一条一样的了'); return; }
+          lib.save(lib.list().concat([v]));
+          toast('已加入');
+          render();
+        } }, ['添加'])
+      ]));
+      const arr = lib.list();
+      if (!arr.length) {
+        node.appendChild(el('div', { class: 'empty', style: { marginTop: '10px' } }, [
+          el('div', { class: 'e-h', text: '还是空的' }),
+          el('div', { class: 'e-p', text: '在上面写一条，点「添加」' })
+        ]));
+      } else {
+        const list = el('div', { class: 'card flush', style: { marginTop: '10px' } });
+        arr.forEach((t) => list.appendChild(el('div', { class: 'card-item' }, [
+          el('div', { class: 'ct' }, [el('span', { text: t })]),
+          el('button', { class: 'btn sm', style: { color: 'var(--danger)' }, onclick: () => { lib.save(lib.list().filter((x) => x !== t)); render(); } }, ['删除'])
+        ])));
+        node.appendChild(list);
+      }
+    }
+    render();
+    sheet({ title: isKm ? '我的颜文字' : '我的 emoji', node, actions: [] });
   }
 
   /* ---------------- 语音 ----------------
