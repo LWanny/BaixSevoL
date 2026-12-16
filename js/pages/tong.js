@@ -11,6 +11,7 @@ import { fullPage } from '../shell.js';
 import { all, put, get, bulkPut, kvGet, kvSet } from '../store.js';
 import { sheet, toast } from '../ui.js';
 import { TAROT, LENORMAND } from '../data/tongdeck.js';
+import { fillNick } from '../engine.js';
 import { TAROT_BACK_SRC } from '../data/tarotfaces.js';
 import { LENORMAND_BACK_SRC } from '../data/lenormandfaces.js';
 import { TAROT as D_TAROT, LENORMAND as D_LENO } from '../data/divination.js';
@@ -219,7 +220,7 @@ function cardNode(item, faceUp, onClick, meta) {
     }) : null,
     /* 内容单独包一层：在卡片里垂直居中，时间信息钉在底部 */
     el('div', { class: 'tg-card-body' }, [
-      el('div', { class: 'tg-card-nm', text: back ? '' : (item.name || '') }),
+      el('div', { class: 'tg-card-nm', text: back ? '' : fillNick(item.name || '') }),
       (back || !item.sub) ? null : el('div', { class: 'tg-card-sub', text: item.sub })
     ])
   ];
@@ -489,7 +490,7 @@ function openPicker() {
         class: 'tg-card tap' + (p.face ? ' face' : '') + (isPicked ? ' picked' : '') + (open ? '' : ' disabled')
       }, [
         p.face ? el('img', { class: 'tg-card-img', src: p.face, alt: p.name, loading: 'lazy' }) : null,
-        el('div', { class: 'tg-card-nm', text: p.name }),
+        el('div', { class: 'tg-card-nm', text: fillNick(p.name) }),
         el('div', { class: 'tg-card-sub', text: open ? (p.sub || srcName(p.src)) : '未开启' })
       ]);
       node.addEventListener('click', () => {
