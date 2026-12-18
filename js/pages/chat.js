@@ -1385,18 +1385,6 @@ export default async function pageChat(view) {
     await sched.replyTo(m);
   }
 
-  /* 预设分组胶囊 tabs（参考聊天输入法样式）：全部 + 各分组，带数量；点一下只看该组 */
-  function pkGroupTabs(groups) {
-    const bar = el('div', { class: 'pk-tabs' });
-    const mk = (name, n) => bar.appendChild(el('button', {
-      class: 'pk-tab' + (pkGroup === name ? ' on' : ''),
-      onclick: () => { if (pkGroup === name) return; pkGroup = name; render(); }
-    }, [el('b', { text: name }), n != null ? el('span', { class: 'n', text: String(n) }) : null]));
-    mk('全部', groups.reduce((s, g) => s + g.items.length, 0));
-    groups.forEach((g) => mk(g.name, g.items.length));
-    return bar;
-  }
-
   async function openStickerPicker() {
     const srcOf = (o) => (o === 'ta' ? 'ta-library' : 'library');
     let owner = 'me';              // 'me' 我的表情库 / 'ta' Ta的表情库
@@ -1412,6 +1400,19 @@ export default async function pageChat(view) {
     let cat = 'sticker';   // TA 表情库三分类：'sticker' 表情包 / 'kaomoji' 颜文字 / 'emoji' emoji
     let emoSub = 'preset'; // 颜文字/emoji 的子分类：'preset' 系统预设 / 'custom' 自定义（和字卡库同一套数据）
     let pkGroup = '全部';   // 预设里的分组胶囊 tab（切换分类/子分类时重置）
+
+    /* 预设分组胶囊 tabs（参考聊天输入法样式）：全部 + 各分组，带数量；点一下只看该组。
+       必须定义在 openStickerPicker 内——pkGroup/render 是面板的私有状态 */
+    function pkGroupTabs(groups) {
+      const bar = el('div', { class: 'pk-tabs' });
+      const mk = (name, n) => bar.appendChild(el('button', {
+        class: 'pk-tab' + (pkGroup === name ? ' on' : ''),
+        onclick: () => { if (pkGroup === name) return; pkGroup = name; render(); }
+      }, [el('b', { text: name }), n != null ? el('span', { class: 'n', text: String(n) }) : null]));
+      mk('全部', groups.reduce((s, g) => s + g.items.length, 0));
+      groups.forEach((g) => mk(g.name, g.items.length));
+      return bar;
+    }
 
     const node = el('div');
     const ctlRef = { close: () => {} };
