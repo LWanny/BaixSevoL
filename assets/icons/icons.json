@@ -10,7 +10,7 @@
     "MOD": "情绪态度",
     "MIO": "通用"
   },
-  "count": 102,
+  "count": 103,
   "icons": [
     {
       "id": "IC-CHT-001",
@@ -1039,6 +1039,16 @@
       "category": "MIO",
       "categoryName": "通用",
       "file": "assets/icons/misc/IC-MIO-047.svg",
+      "replaced": false,
+      "replacement": null
+    },
+    {
+      "id": "IC-MIO-048",
+      "name": "决策币",
+      "desc": "掷硬币决策",
+      "category": "MIO",
+      "categoryName": "通用",
+      "file": "assets/icons/misc/IC-MIO-048.svg",
       "replaced": false,
       "replacement": null
     }

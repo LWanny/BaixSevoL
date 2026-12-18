@@ -123,6 +123,19 @@ const DICE_ROLL_MS = 1600;   // 翻滚时长（与抉择页一致）
 const DICE_LAND_MS = 1000;   // 落定过渡时长
 const diceAnim = new Map();  // 消息 id → 动画结束时间戳，重绘也不会让动画提前中断
 
+/* 决策币：翻转动画时长与重绘保护（同骰子的做法） */
+const COIN_FLIP_MS = 1400;
+const coinAnim = new Map();  // 消息 id → 动画结束时间戳
+
+function playCoinFlip(coin, m) {
+  let end = coinAnim.get(m.id);
+  if (!end) { end = m.ts + COIN_FLIP_MS; coinAnim.set(m.id, end); }
+  const remain = end - Date.now();
+  if (remain <= 100) { coin.classList.add('no-anim'); return; }
+  coin.style.animationDuration = remain + 'ms';
+  coin.classList.add('flip');
+}
+
 function buildDiceCube() {
   const cube = el('div', { class: 'cdice' });
   for (let n = 1; n <= 6; n++) {
@@ -266,7 +279,7 @@ export default async function pageChat(view) {
   const selIds = new Set();
   let menuLayer = null;
   let mbCount = null;
-  const TYPE_LABEL = { image: '[图片]', sticker: '[表情]', voice: '[语音]', dice: '[骰子]', graffiti: '[涂鸦]', link: '[链接]', transfer: '[转账]', packet: '[红包]', call: '[通话]' };
+  const TYPE_LABEL = { image: '[图片]', sticker: '[表情]', voice: '[语音]', dice: '[骰子]', coin: '[决策币]', graffiti: '[涂鸦]', link: '[链接]', transfer: '[转账]', packet: '[红包]', call: '[通话]' };
   const msgSnippet = (m) => fillNick((m.text || '').trim() || TYPE_LABEL[m.type] || '[消息]');
 
   /* 引用预览条 */
@@ -974,6 +987,12 @@ export default async function pageChat(view) {
       if (Date.now() - m.ts < DICE_ROLL_MS + DICE_LAND_MS + 500) playDiceRoll(cube, m);
       else landDice(cube, m.value, true);
       content.appendChild(el('div', { class: 'cdice-wrap' }, [cube]));
+    } else if (m.type === 'coin') {
+      /* 决策币：金面为正、银面为反，掷出后翻滚落定 */
+      const coin = el('div', { class: 'ccoin' + (m.value === '反面' ? ' tail' : '') },
+        [el('span', { class: 'ccoin-fc', text: m.value === '反面' ? '反' : '正' })]);
+      if (Date.now() - m.ts < COIN_FLIP_MS + 500) playCoinFlip(coin, m);
+      content.appendChild(el('div', { class: 'coin-wrap' }, [coin]));
     } else if (m.type === 'link') {
       /* 链接分享卡：点开跳原站 */
       content.classList.add('link-msg');
@@ -1029,7 +1048,7 @@ export default async function pageChat(view) {
 
     /* 气泡双击（两次轻点）→ 气泡上方浮层操作栏。
        用 pointerup 自检双击：iOS 会把快速双击当作缩放手势吞掉 click 事件 */
-    const MENU_TYPES = ['text', 'pinyin', 'image', 'sticker', 'graffiti', 'dice', 'transfer', 'packet', 'call'];
+    const MENU_TYPES = ['text', 'pinyin', 'image', 'sticker', 'graffiti', 'dice', 'coin', 'transfer', 'packet', 'call'];
     if (MENU_TYPES.includes(m.type)) {
       let lastTap = 0, downPos = null;
       content.addEventListener('pointerdown', (e) => {
@@ -1524,6 +1543,12 @@ export default async function pageChat(view) {
     await sched.replyTo(m);
   }
 
+  /* ---------------- 决策币 ---------------- */
+  async function rollCoin() {
+    const m = await sched.addMessage({ role: 'me', type: 'coin', value: chance(50) ? '正面' : '反面' });
+    await sched.replyTo(m);
+  }
+
   /* ---------------- 「＋」功能面板 ---------------- */
   function openPlusPanel() {
     const items = [
@@ -1537,6 +1562,7 @@ export default async function pageChat(view) {
       { label: '转账',   icon: 'IC-CHT-015', onSelect: sendTransfer },
       { label: '红包',   icon: 'IC-CHT-016', onSelect: sendPacket },
       { label: '骰子',   icon: 'IC-DIV-004', onSelect: rollDice },
+      { label: '决策币', icon: 'IC-MIO-048', onSelect: rollCoin },
       { label: '通话',   icon: 'IC-CHT-012', onSelect: openCallMenu },
       { label: '一起听', icon: 'IC-MIO-031', onSelect: () => go('/music') },
       { label: '语音',   icon: 'IC-CHT-003', onSelect: sendVoice },
