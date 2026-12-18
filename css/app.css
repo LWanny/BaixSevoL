@@ -3411,6 +3411,10 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 .ccoin.flip { animation: coinFlip 1.4s cubic-bezier(.2,.7,.3,1) both; }
 .ccoin.no-anim { animation: none; }
 @keyframes coinFlip { 0% { transform: rotateX(0deg) translateY(0); } 45% { transform: rotateX(560deg) translateY(-16px); } 100% { transform: rotateX(1120deg) translateY(0); } }
+/* 引用片段：逐字点选 */
+.frag-wrap { margin: 0 14px; line-height: 2.15; font-size: 16px; user-select: none; word-break: break-all; }
+.frag-ch { display: inline-block; padding: 1px 2px; border-radius: 5px; cursor: pointer; transition: background .12s, color .12s; }
+.frag-ch.on { background: #fbe9ee; color: #d4718e; }
 
 /* 情绪字卡库 · 词块 */
 .emo-chip { border: 1px solid #e3e3e0; background: #fff; color: #333; border-radius: 999px; padding: 6px 14px; font-size: 13px; }

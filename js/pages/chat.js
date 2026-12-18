@@ -290,10 +290,43 @@ export default async function pageChat(view) {
     quoteStrip.appendChild(el('div', { class: 'qs-in' }, [
       el('div', { class: 'qs-main' }, [
         el('span', { class: 'qs-name', text: (pendingQuote.role === 'me' ? (state.role.chatNicknameMe || '我') : (state.role.name || 'TA')) + '：' }),
-        el('span', { class: 'qs-text', text: msgSnippet(pendingQuote) })
+        el('span', { class: 'qs-text', text: pendingQuote.frag || msgSnippet(pendingQuote) })
       ]),
       el('button', { class: 'qs-x', text: '×', onclick: () => { pendingQuote = null; paintQuoteStrip(); } })
     ]));
+  }
+
+  /* 引用消息里的其中几个字：逐字点选，拼成片段作为引用内容 */
+  function openQuoteFragment(m) {
+    const text = String(m.text || '');
+    const node = el('div');
+    node.appendChild(el('div', { class: 'hint', style: { margin: '0 12px 8px' }, text: '点击要引用的字（再点一下取消），选好点下方按钮。' }));
+    const sel = new Set();
+    const out = el('div', { style: { margin: '10px 12px 0', minHeight: '18px', color: '#8a8f98', fontSize: '13px', lineHeight: '1.6', wordBreak: 'break-all' } });
+    const paint = () => {
+      const s = [...text].filter((_, i) => sel.has(i)).join('');
+      out.textContent = s ? `将引用：${s}` : '还没有选中字';
+      out.style.color = s ? '#d4718e' : '#8a8f98';
+    };
+    const wrap = el('div', { class: 'frag-wrap' });
+    [...text].forEach((ch, i) => {
+      if (ch === '\n') { wrap.appendChild(el('br')); return; }
+      wrap.appendChild(el('span', { class: 'frag-ch', text: ch, onclick: (e) => {
+        if (sel.has(i)) { sel.delete(i); e.currentTarget.classList.remove('on'); }
+        else { sel.add(i); e.currentTarget.classList.add('on'); }
+        paint();
+      } }));
+    });
+    paint();
+    node.appendChild(wrap);
+    node.appendChild(out);
+    node.appendChild(el('button', { class: 'btn primary block', style: { margin: '14px 12px 6px' }, onclick: () => {
+      const frag = [...text].filter((_, i) => sel.has(i)).join('').trim();
+      if (!frag) return toast('先点要引用的字');
+      pendingQuote = Object.assign({}, m, { frag }); paintQuoteStrip(); inputBar.text.focus();
+      ctl.close();
+    } }, ['引用此片段']));
+    const ctl = sheet({ title: '引用其中几个字', node, actions: [] });
   }
 
   /* 单击气泡 → 气泡上方浮层操作栏 */
@@ -302,7 +335,7 @@ export default async function pageChat(view) {
     if (m.role === 'sys' || m.state === 'recalled' || multiMode) return;
     closeMenuLayer();
     const items = [];
-    if (m.type === 'text' || m.type === 'pinyin') items.push(['copy', '复制']);
+    if (m.type === 'text' || m.type === 'pinyin') items.push(['copy', '复制'], ['quoteFrag', '引片段']);
     if (m.type === 'image' || m.type === 'sticker' || m.type === 'graffiti') items.push(['view', '查看大图']);
     items.push(['quote', '引用'], ['multi', '多选'], ['fav', '收藏']);
     if (m.role === 'me') items.push(['recall', '撤回']);
@@ -340,6 +373,8 @@ export default async function pageChat(view) {
       viewImage(m.mediaId);
     } else if (k === 'quote') {
       pendingQuote = m; paintQuoteStrip(); inputBar.text.focus();
+    } else if (k === 'quoteFrag') {
+      openQuoteFragment(m);
     } else if (k === 'multi') {
       enterMulti([m.id]);
     } else if (k === 'fav') {
@@ -693,7 +728,7 @@ export default async function pageChat(view) {
 
     if (m.quoteId) {
       const q = byId.get(m.quoteId);
-      content.appendChild(el('div', { class: 'quote' }, [q ? (q.text || (q.type === 'image' ? '[图片]' : '[语音]')) : '原消息已删除']));
+      content.appendChild(el('div', { class: 'quote' }, [m.quoteText || (q ? (q.text || (q.type === 'image' ? '[图片]' : '[语音]')) : '原消息已删除')]));
     }
 
     if (m.type === 'image') {
@@ -1209,8 +1244,8 @@ export default async function pageChat(view) {
     if (!t) return;
     inputBar.text.value = '';
     inputBar.sync();
-    const m = await sched.addMessage({ role: 'me', type: 'text', text: t, quoteId: pendingQuote ? pendingQuote.id : null });
-    pendingQuote = null; paintQuoteStrip();
+    const { quoteId, quoteText } = takeQuote();
+    const m = await sched.addMessage({ role: 'me', type: 'text', text: t, quoteId, quoteText });
     await sched.replyTo(m);
   }
 
@@ -1221,8 +1256,8 @@ export default async function pageChat(view) {
     let out;
     try { out = await compressImage(file, 1080); } catch { out = { blob: file, w: 0, h: 0 }; }
     const id = await saveMedia(out.blob, { type: 'image', w: out.w, h: out.h, source: 'me' });
-    const m = await sched.addMessage({ role: 'me', type: 'image', mediaId: id, quoteId: pendingQuote ? pendingQuote.id : null });
-    pendingQuote = null; paintQuoteStrip();
+    const { quoteId, quoteText } = takeQuote();
+    const m = await sched.addMessage({ role: 'me', type: 'image', mediaId: id, quoteId, quoteText });
     await sched.replyTo(m);
   }
 
@@ -1233,8 +1268,8 @@ export default async function pageChat(view) {
     let out;
     try { out = await compressImage(file, 1080); } catch { out = { blob: file, w: 0, h: 0 }; }
     const id = await saveMedia(out.blob, { type: 'image', w: out.w, h: out.h, source: 'me' });
-    const m = await sched.addMessage({ role: 'me', type: 'image', mediaId: id, quoteId: pendingQuote ? pendingQuote.id : null });
-    pendingQuote = null; paintQuoteStrip();
+    const { quoteId, quoteText } = takeQuote();
+    const m = await sched.addMessage({ role: 'me', type: 'image', mediaId: id, quoteId, quoteText });
     await sched.replyTo(m);
   }
 
@@ -1268,8 +1303,8 @@ export default async function pageChat(view) {
         mediaURL(r.mediaId).then((u) => { if (u) img.src = u; });
         img.onclick = async () => {
           ctl.close();
-          const m = await sched.addMessage({ role: 'me', type: 'image', mediaId: r.mediaId, quoteId: pendingQuote ? pendingQuote.id : null });
-          pendingQuote = null; paintQuoteStrip();
+          const { quoteId, quoteText } = takeQuote();
+          const m = await sched.addMessage({ role: 'me', type: 'image', mediaId: r.mediaId, quoteId, quoteText });
           await sched.replyTo(m);
         };
         grid.appendChild(img);
@@ -1280,15 +1315,15 @@ export default async function pageChat(view) {
   }
 
   async function sendSticker(mediaId) {
-    const m = await sched.addMessage({ role: 'me', type: 'sticker', mediaId, quoteId: pendingQuote ? pendingQuote.id : null });
-    pendingQuote = null; paintQuoteStrip();
+    const { quoteId, quoteText } = takeQuote();
+    const m = await sched.addMessage({ role: 'me', type: 'sticker', mediaId, quoteId, quoteText });
     await sched.replyTo(m);
   }
 
   /** 从表情面板点颜文字/emoji 直接发送（借用 TA 的表情库） */
   async function sendPanelText(t) {
-    const m = await sched.addMessage({ role: 'me', type: 'text', text: t, quoteId: pendingQuote ? pendingQuote.id : null });
-    pendingQuote = null; paintQuoteStrip();
+    const { quoteId, quoteText } = takeQuote();
+    const m = await sched.addMessage({ role: 'me', type: 'text', text: t, quoteId, quoteText });
     await sched.replyTo(m);
   }
 
@@ -2577,7 +2612,14 @@ export default async function pageChat(view) {
     if (anchor) openBubbleMenu(m, anchor);
   }
 
-  let pendingQuote = null;
+  let pendingQuote = null;   // 待引用：整条消息 {id,...} 或带片段 {id, frag}
+  /* 取走当前引用（发送时用）：转成 quoteId/quoteText 字段并清空引用条 */
+  function takeQuote() {
+    const q = pendingQuote;
+    pendingQuote = null;
+    paintQuoteStrip();
+    return q ? { quoteId: q.id, quoteText: q.frag || null } : { quoteId: null, quoteText: null };
+  }
 
   /* ---------------- 资料卡 ---------------- */
   async function openProfile() {
