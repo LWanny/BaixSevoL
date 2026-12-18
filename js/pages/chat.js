@@ -673,6 +673,18 @@ export default async function pageChat(view) {
     sheet({ title: '聊天截图', node });
   }
 
+  /* 局部引用 → 定位到被引用的原文消息：滚动 + 高亮一闪 */
+  function jumpToMessage(id) {
+    const mEl = scroll.querySelector(`[data-id="${id}"]`);
+    if (!mEl) return toast('原消息不在当前聊天里');
+    mEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    mEl.classList.remove('msg-flash');
+    requestAnimationFrame(() => {
+      mEl.classList.add('msg-flash');
+      setTimeout(() => mEl.classList.remove('msg-flash'), 1600);
+    });
+  }
+
   /* 时间分隔：首条 / 跨天 / 间隔超过 5 分钟时插入（参考图 2） */
   function needsDivider(prev, m) {
     if (!prev) return true;
@@ -749,7 +761,33 @@ export default async function pageChat(view) {
 
     if (m.quoteId) {
       const q = byId.get(m.quoteId);
-      content.appendChild(el('div', { class: 'quote' }, [m.quoteText || (q ? (q.text || (q.type === 'image' ? '[图片]' : '[语音]')) : '原消息已删除')]));
+      if (m.quoteText) {
+        /* 局部引用：昵称: + 片段，片段前后各露半个字且变浅（提示截自长句）；
+           点一下展开原句，展开态里可「定位到聊天位置」跳到原消息 */
+        const full = String((q && q.text) || '');
+        const idx = q ? full.indexOf(m.quoteText) : -1;
+        const prevCh = idx > 0 ? full[idx - 1] : '';
+        const nextCh = idx >= 0 ? full[idx + m.quoteText.length] : '';
+        const half = (ch, side) => el('span', { class: 'q-half ' + side }, [el('i', { text: ch })]);
+        const fullEl = el('div', { class: 'q-full hidden', text: q ? (full || '原消息已删除') : '原消息已删除' });
+        const jumpEl = el('div', { class: 'q-jump hidden', text: '定位到聊天位置 ↗' });
+        const wrap = el('div', { class: 'quote frag' }, [
+          el('span', { class: 'q-name', text: (q ? (q.role === 'me' ? (state.role.chatNicknameMe || '我') : (state.role.name || 'TA')) : '') + ':' }),
+          prevCh ? half(prevCh, 'l') : null,
+          el('span', { class: 'q-frag', text: m.quoteText }),
+          nextCh ? half(nextCh, 'r') : null,
+          fullEl, jumpEl
+        ]);
+        wrap.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (jumpEl.contains(e.target)) return jumpToMessage(m.quoteId);
+          const show = fullEl.classList.toggle('hidden');
+          jumpEl.classList.toggle('hidden', show);
+        });
+        content.appendChild(wrap);
+      } else {
+        content.appendChild(el('div', { class: 'quote' }, [q ? (q.text || (q.type === 'image' ? '[图片]' : '[语音]')) : '原消息已删除']));
+      }
     }
 
     if (m.type === 'image') {

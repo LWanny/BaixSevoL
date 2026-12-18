@@ -3415,6 +3415,17 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 .chat-scroll .msg .content { user-select: text; -webkit-user-select: text; }
 .frag-quote-btn { position: fixed; z-index: 9960; padding: 8px 20px; border: none; border-radius: 18px;
   background: #fff; color: #d4718e; font-size: 14px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+/* 引用块：局部引用样式（昵称: + 前后半字浅色 + 片段，点击展开原句/定位） */
+.quote.frag { cursor: pointer; }
+.quote .q-name { color: #98a0aa; margin-right: 3px; }
+.quote .q-half { display: inline-block; width: .5em; overflow: hidden; opacity: .28; vertical-align: bottom; }
+.quote .q-half i { display: inline-block; font-style: normal; }
+.quote .q-half.l i { margin-left: -.5em; }
+.quote .q-jump { margin-top: 4px; color: #4f9ae8; font-size: 12px; }
+.quote .q-jump.hidden { display: none; }
+.quote .q-full.hidden { display: none; }
+.msg-flash { animation: msgFlash 1.5s ease; }
+@keyframes msgFlash { 0%,100% { box-shadow: none; } 25%,60% { box-shadow: 0 0 0 3px rgba(212,113,142,.45); border-radius: 14px; } }
 
 /* 情绪字卡库 · 词块 */
 .emo-chip { border: 1px solid #e3e3e0; background: #fff; color: #333; border-radius: 999px; padding: 6px 14px; font-size: 13px; }
