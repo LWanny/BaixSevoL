@@ -210,6 +210,10 @@ export default async function pageChat(view) {
   /* 读取上次的提问草稿（「重复提问」开启时生效） */
   kvGet('askDraft').then((d) => { if (d && typeof d === 'object') askDraft = d; }).catch(() => {});
 
+  /* 局部引用：清掉上一轮可能残留在 layer-root 上的「引用」浮钮 */
+  const oldFragBtn = (document.getElementById('layer-root') || document.body).querySelector('.frag-quote-btn');
+  if (oldFragBtn) oldFragBtn.remove();
+
   const topbar = document.getElementById('topbar');
   topbar.classList.remove('hidden');
   view.style.cssText = 'display:flex;flex-direction:column;height:100%;overflow:hidden';
@@ -256,6 +260,11 @@ export default async function pageChat(view) {
   /* ---------------- 消息区 ---------------- */
   const scroll = el('div', { class: 'chat-scroll', id: 'chat-scroll' });
   const inputBar = buildInputBar();
+
+  /* 局部引用监听：window 单例，重进聊天页替换式注册不累积 */
+  if (window.__zkChatSel) document.removeEventListener('selectionchange', window.__zkChatSel);
+  window.__zkChatSel = () => onSelectionChange(scroll, inputBar);
+  document.addEventListener('selectionchange', window.__zkChatSel);
   view.appendChild(scroll);
   /* 引用预览条（输入栏上方） */
   const quoteStrip = el('div', { class: 'quote-strip', style: { display: 'none' } });
@@ -296,37 +305,51 @@ export default async function pageChat(view) {
     ]));
   }
 
-  /* 引用消息里的其中几个字：逐字点选，拼成片段作为引用内容 */
-  function openQuoteFragment(m) {
-    const text = String(m.text || '');
-    const node = el('div');
-    node.appendChild(el('div', { class: 'hint', style: { margin: '0 12px 8px' }, text: '点击要引用的字（再点一下取消），选好点下方按钮。' }));
-    const sel = new Set();
-    const out = el('div', { style: { margin: '10px 12px 0', minHeight: '18px', color: '#8a8f98', fontSize: '13px', lineHeight: '1.6', wordBreak: 'break-all' } });
-    const paint = () => {
-      const s = [...text].filter((_, i) => sel.has(i)).join('');
-      out.textContent = s ? `将引用：${s}` : '还没有选中字';
-      out.style.color = s ? '#d4718e' : '#8a8f98';
-    };
-    const wrap = el('div', { class: 'frag-wrap' });
-    [...text].forEach((ch, i) => {
-      if (ch === '\n') { wrap.appendChild(el('br')); return; }
-      wrap.appendChild(el('span', { class: 'frag-ch', text: ch, onclick: (e) => {
-        if (sel.has(i)) { sel.delete(i); e.currentTarget.classList.remove('on'); }
-        else { sel.add(i); e.currentTarget.classList.add('on'); }
-        paint();
-      } }));
-    });
-    paint();
-    node.appendChild(wrap);
-    node.appendChild(out);
-    node.appendChild(el('button', { class: 'btn primary block', style: { margin: '14px 12px 6px' }, onclick: () => {
-      const frag = [...text].filter((_, i) => sel.has(i)).join('').trim();
-      if (!frag) return toast('先点要引用的字');
-      pendingQuote = Object.assign({}, m, { frag }); paintQuoteStrip(); inputBar.text.focus();
-      ctl.close();
-    } }, ['引用此片段']));
-    const ctl = sheet({ title: '引用其中几个字', node, actions: [] });
+  /* 局部引用：长按选中消息里的字（系统文本选择）→ 选区旁浮出「引用」按钮 →
+     点一下即以所选片段作为引用内容。按钮挂 layer-root（fixed 不受页面容器 transform 影响），
+     文本用 selectionchange 时缓存的片段（点按钮时系统可能已清空选区）。
+     状态放模块级：重进聊天页时也能清掉残留在 layer-root 上的按钮 */
+  let fragText = '';
+  let fragBtnNode = null;
+  let chatSelHandler = null;   // 模块级单例：重进聊天页时替换监听器，不累积
+  let fragHideTimer = null;
+
+  /* now=true：立即移除（引用按钮点击后自己调）；否则延迟 220ms——
+     点按钮的 touchstart 可能先把系统选区清空，selectionchange 抢先跑 hide，留个窗口让 click 落地 */
+  function hideFragBtn(now) {
+    if (fragHideTimer) { clearTimeout(fragHideTimer); fragHideTimer = null; }
+    if (now) { if (fragBtnNode) { fragBtnNode.remove(); fragBtnNode = null; } fragText = ''; return; }
+    fragHideTimer = setTimeout(() => { if (fragBtnNode) { fragBtnNode.remove(); fragBtnNode = null; } fragText = ''; }, 220);
+  }
+
+  function onSelectionChange(scroll, inputBar) {
+    const sel = window.getSelection();
+    const s = sel ? String(sel) : '';
+    if (!s || !s.trim()) return hideFragBtn();
+    if (fragHideTimer) { clearTimeout(fragHideTimer); fragHideTimer = null; }   // 拖动手柄期间选区持续变化，别被打断
+    const host = sel.anchorNode && (sel.anchorNode.nodeType === 3 ? sel.anchorNode.parentElement : sel.anchorNode);
+    const msgEl = host && host.closest ? host.closest('.msg[data-id]') : null;
+    if (!msgEl || !scroll.contains(msgEl)) return hideFragBtn();
+    const m = byId.get(msgEl.dataset.id);
+    if (!m || (m.type !== 'text' && m.type !== 'pinyin')) return hideFragBtn();
+    let r = null;
+    try { r = sel.getRangeAt(0).getBoundingClientRect(); } catch { r = null; }
+    if (!r || (!r.width && !r.height)) return hideFragBtn();
+    fragText = s.trim();
+    if (!fragBtnNode) {
+      fragBtnNode = el('button', { class: 'frag-quote-btn', text: '引用', onclick: () => {
+        if (!fragText) return hideFragBtn(true);
+        pendingQuote = Object.assign({}, m, { frag: fragText });
+        paintQuoteStrip();
+        try { window.getSelection().removeAllRanges(); } catch {}
+        hideFragBtn(true);
+        inputBar.text.focus();
+      } });
+    }
+    const root = document.getElementById('layer-root') || document.body;
+    root.appendChild(fragBtnNode);
+    fragBtnNode.style.top = Math.min(r.bottom + 8, window.innerHeight - 56) + 'px';
+    fragBtnNode.style.left = Math.max(12, Math.min(r.left + r.width / 2 - 30, window.innerWidth - 76)) + 'px';
   }
 
   /* 单击气泡 → 气泡上方浮层操作栏 */
@@ -335,7 +358,7 @@ export default async function pageChat(view) {
     if (m.role === 'sys' || m.state === 'recalled' || multiMode) return;
     closeMenuLayer();
     const items = [];
-    if (m.type === 'text' || m.type === 'pinyin') items.push(['copy', '复制'], ['quoteFrag', '引片段']);
+    if (m.type === 'text' || m.type === 'pinyin') items.push(['copy', '复制']);
     if (m.type === 'image' || m.type === 'sticker' || m.type === 'graffiti') items.push(['view', '查看大图']);
     items.push(['quote', '引用'], ['multi', '多选'], ['fav', '收藏']);
     if (m.role === 'me') items.push(['recall', '撤回']);
@@ -373,8 +396,6 @@ export default async function pageChat(view) {
       viewImage(m.mediaId);
     } else if (k === 'quote') {
       pendingQuote = m; paintQuoteStrip(); inputBar.text.focus();
-    } else if (k === 'quoteFrag') {
-      openQuoteFragment(m);
     } else if (k === 'multi') {
       enterMulti([m.id]);
     } else if (k === 'fav') {
@@ -1105,8 +1126,7 @@ export default async function pageChat(view) {
     body.appendChild(el('div', { class: 'bub ' + (mine ? 'me' : 'ta') }, [content, meta]));
 
     const node = el('div', { class: 'msg ' + (mine ? 'me' : 'ta'), dataset: { id: m.id } }, [avNode(mine), body]);
-    attachLongPress(node, () => msgMenu(m));
-    return node;
+    return node;   // 长按留给系统文本选择（局部引用），菜单走双击 / more 按钮
   }
 
   function stateLabel(m) {
@@ -2658,17 +2678,6 @@ export default async function pageChat(view) {
     document.getElementById('layer-root').appendChild(mask);
   }
 
-  /* ---------------- 长按 ---------------- */
-  function attachLongPress(node, fn) {
-    let timer = null, moved = false;
-    node.addEventListener('touchstart', (e) => {
-      moved = false;
-      timer = setTimeout(() => { fn(); }, 480);
-    }, { passive: true });
-    node.addEventListener('touchmove', () => { moved = true; clearTimeout(timer); }, { passive: true });
-    node.addEventListener('touchend', () => clearTimeout(timer));
-    node.addEventListener('contextmenu', (e) => { e.preventDefault(); fn(); });
-  }
 }
 
 function cleanup() {
