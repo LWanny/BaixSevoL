@@ -3401,7 +3401,23 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 .emo-recall-list .emo-recalled { display: block; padding: 1px 2px; }
 /* TA 表情库 · 颜文字/emoji 分类 */
 .emo-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.pk-emoji { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; font-size: 30px; background: #fff; border-radius: 12px; }
+.pk-emoji { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; font-size: 28px; background: #f4f5f7; border-radius: 16px; cursor: pointer; transition: transform .12s ease; }
+.pk-emoji:active { transform: scale(.86); }
+/* 预设分组胶囊 tabs：全部 / 各分组 + 数量（选中白底描边，未选中灰字） */
+.pk-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding: 4px 14px 10px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.pk-tabs::-webkit-scrollbar { display: none; }
+.pk-tab { flex: 0 0 auto; border: 1px solid transparent; background: none; padding: 7px 15px; border-radius: 999px; font-size: 14.5px; color: #9aa1ab; white-space: nowrap; }
+.pk-tab b { font-weight: 600; }
+.pk-tab .n { color: #c3c8cf; font-size: 12.5px; margin-left: 5px; }
+.pk-tab.on { background: #fff; border-color: #dcdfe4; color: #2a2f36; box-shadow: 0 1px 5px rgba(0,0,0,.05); }
+.pk-tab.on .n { color: #8b939d; font-weight: 700; }
+/* emoji组合大卡片：两列浅灰圆角 */
+.pk-big-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pk-big { display: flex; align-items: center; justify-content: center; min-height: 62px; padding: 12px 10px; background: #f4f5f7; border-radius: 18px; font-size: 15px; color: #2a2f36; cursor: pointer; transition: transform .12s ease; text-align: center; word-break: break-all; }
+.pk-big:active { transform: scale(.96); }
+/* 表情面板顶部 tab 行：参考图中性灰白胶囊（选中白底描边） */
+.lib-tabs .chip { border-color: transparent; background: none; color: #9aa1ab; }
+.lib-tabs .chip.on { background: #fff; border-color: #dcdfe4; color: #2a2f36; box-shadow: 0 1px 5px rgba(0,0,0,.05); }
 .pk-group { font-size: 12px; color: #9aa1ab; margin: 10px 0 8px; font-weight: 600; }
 .pk-group:first-child { margin-top: 4px; }
 /* 决策币：金面为正、银面为反 */
@@ -3428,5 +3444,6 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 @keyframes msgFlash { 0%,100% { box-shadow: none; } 25%,60% { box-shadow: 0 0 0 3px rgba(212,113,142,.45); border-radius: 14px; } }
 
 /* 情绪字卡库 · 词块 */
-.emo-chip { border: 1px solid #e3e3e0; background: #fff; color: #333; border-radius: 999px; padding: 6px 14px; font-size: 13px; }
+.emo-chip { border: none; background: #f4f5f7; color: #2a2f36; border-radius: 14px; padding: 8px 14px; font-size: 14px; cursor: pointer; transition: transform .12s ease; }
+.emo-chip:active { transform: scale(.92); }
 .emo-chip.off { opacity: .38; text-decoration: line-through; }
