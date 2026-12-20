@@ -93,8 +93,8 @@ async function runSteps(steps) {
       continue;
     }
     if (s.kind === 'pat') {
-      const { pickPat } = await import('./patLib.js');
-      await addMessage({ role: 'sys', type: 'sys', text: pickPat() });
+      const { pickPat, formatPat } = await import('./patLib.js');
+      await addMessage({ role: 'sys', type: 'sys', text: formatPat(fillNick(pickPat())) });
       continue;
     }
     if (s.kind === 'call-request') {

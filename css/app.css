@@ -3419,6 +3419,10 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 .lib-tabs .chip { border-color: transparent; background: none; color: #9aa1ab; }
 .lib-tabs .chip.on { background: #fff; border-color: #dcdfe4; color: #2a2f36; box-shadow: 0 1px 5px rgba(0,0,0,.05); }
 .pk-group { font-size: 12px; color: #9aa1ab; margin: 10px 0 8px; font-weight: 600; }
+/* 拍一拍包裹符号选择行 */
+.pat-syms { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 14px; }
+.pat-sym { min-width: 52px; padding: 10px 0; border: 1px solid #e3e6eb; border-radius: 12px; background: #fff; font-size: 18px; line-height: 1; }
+.pat-sym.on { border-color: #2a2f36; box-shadow: 0 1px 5px rgba(0,0,0,.06); }
 .pk-group:first-child { margin-top: 4px; }
 /* 决策币：金面为正、银面为反 */
 .coin-wrap { padding: 6px 2px 2px; }
