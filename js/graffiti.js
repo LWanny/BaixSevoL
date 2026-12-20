@@ -196,6 +196,79 @@ export function drawTaShape(ctx, shapeKey, { x, y, size, color, fill, img }) {
 
 export const TA_LETTER_SIZE = 110;   // TA 涂鸦里大写字母固定大小（不随机）
 
+/* ---------- TA 手绘线条：随机粗细的画笔（最粗 7）+ 轻微手抖感 ----------
+   像真人随手涂画：乱涂、连笔圈圈、螺旋、大波浪、长弧线，粗细一档档随机 */
+const BRUSH_WIDTHS = [2, 3, 4, 5, 6, 7];   // 画笔粗细档位（px）
+
+/** 把一串点连成平滑的线（二次贝塞尔 + 圆头笔触） */
+function shakyLine(ctx, pts, col, w) {
+  ctx.strokeStyle = col;
+  ctx.lineWidth = w;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i].x + pts[i + 1].x) / 2;
+    const my = (pts[i].y + pts[i + 1].y) / 2;
+    ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+  }
+  ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+  ctx.stroke();
+}
+
+/* 五种随手涂的线条，参数(cx,cy)为中心、span 为横向跨度，点集带 ±3px 手抖 */
+function genScribble(cx, cy, span) {   // 乱涂：来回折返的短划线
+  const pts = [];
+  const n = rndInt(6, 12);
+  for (let i = 0; i < n; i++) {
+    pts.push({ x: cx - span / 2 + (span * i / (n - 1)) + rndInt(-8, 8), y: cy + rndInt(-span / 5, span / 5) });
+  }
+  return pts;
+}
+function genLoops(cx, cy, span) {      // 连笔圈圈：2~4 个不断开的圆
+  const pts = [];
+  const n = rndInt(2, 4);
+  const r = span / (n * 2.4);
+  for (let k = 0; k < n; k++) {
+    const lx = cx - span / 2 + r * (1 + k * 2.4);
+    for (let i = 0; i <= 22; i++) {
+      const a = (i / 22) * Math.PI * 2;
+      pts.push({ x: lx + Math.cos(a) * r + rndInt(-3, 3), y: cy + Math.sin(a) * r + rndInt(-3, 3) });
+    }
+  }
+  return pts;
+}
+function genSpiral(cx, cy, span) {     // 螺旋：一圈圈收紧
+  const pts = [];
+  const turns = rndInt(2, 3);
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * Math.PI * 2 * turns;
+    const r = (span / 2) * (i / 48);
+    pts.push({ x: cx + Math.cos(a) * r + rndInt(-2, 2), y: cy + Math.sin(a) * r + rndInt(-2, 2) });
+  }
+  return pts;
+}
+function genWave(cx, cy, span) {       // 大波浪：横跨两个周期
+  const pts = [];
+  for (let i = 0; i <= 40; i++) {
+    pts.push({ x: cx - span / 2 + span * i / 40, y: cy + Math.sin((i / 40) * Math.PI * 4) * span / 6 + rndInt(-2, 2) });
+  }
+  return pts;
+}
+function genArc(cx, cy, span) {        // 长弧线：一大段圆弧
+  const pts = [];
+  const r = span / 2;
+  const a0 = rndInt(-60, 20) * Math.PI / 180;
+  const a1 = a0 + Math.PI * (rndInt(6, 12) / 10);
+  for (let i = 0; i <= 30; i++) {
+    const a = a0 + (a1 - a0) * i / 30;
+    pts.push({ x: cx + Math.cos(a) * r + rndInt(-2, 2), y: cy + Math.sin(a) * r + rndInt(-2, 2) });
+  }
+  return pts;
+}
+const LINE_GENS = [genScribble, genLoops, genSpiral, genWave, genArc];
+
 /* 生成一张 TA 的涂鸦（一张 canvas 上 3~10 个图案，每次随机；只从启用池里挑） */
 export async function renderTaGraffiti() {
   const canvas = document.createElement('canvas');
@@ -220,8 +293,19 @@ export async function renderTaGraffiti() {
   const allKeys = [...builtinKeys, ...imgMap.keys()];
   if (!allKeys.length) allKeys.push('circle');   // 全禁用兜底
 
-  const n = rndInt(3, 10);
-  for (let i = 0; i < n; i++) {
+  /* 构图：先随手涂 1~3 条手绘线条（画笔粗细 2~7 随机），再撒若干图案；
+     三成概率线条很少（0~2 个图案），其余 2~8 个，两类都可能出现 */
+  const lineN = rndInt(1, 3);
+  const shapeN = chance(30) ? rndInt(0, 2) : rndInt(2, 8);
+
+  for (let i = 0; i < lineN; i++) {
+    const span = rndInt(150, 330);   // 线条横向跨度
+    const cx = rndInt(span / 2 + 40, canvas.width - span / 2 - 40);
+    const cy = rndInt(90, canvas.height - 90);
+    shakyLine(ctx, pick(LINE_GENS)(cx, cy, span), pick(TA_COLORS), pick(BRUSH_WIDTHS));
+  }
+
+  for (let i = 0; i < shapeN; i++) {
     const x = rndInt(60, canvas.width - 60);
     const y = rndInt(60, canvas.height - 60);
     const color = pick(TA_COLORS);
