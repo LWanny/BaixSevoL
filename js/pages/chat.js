@@ -19,7 +19,7 @@ import { createFreeCanvas, GRAFITTI_W, GRAFITTI_H } from '../graffiti.js';
 import { bgAdjust, openHsvSheet } from './skin.js';   // 聊天装扮面板复用（原装扮页功能）
 import { applyTaRename, applyTaAvatar, applyTaSelfRename, applyTaSelfAvatar } from '../nicknameAI.js';
 import { makeZip, readZip } from '../zip.js';
-import { fillNick, KAOMOJI_GROUPS, EMOJI_GROUPS, KAOMOJI, EMOJI } from '../engine.js';   // 占位符兜底 + TA 表情库的颜文字/emoji 词库
+import { fillNick, fillNickPat, KAOMOJI_GROUPS, EMOJI_GROUPS, KAOMOJI, EMOJI } from '../engine.js';   // 占位符兜底 + TA 表情库的颜文字/emoji 词库
 import { kaomojiCustom, emojiCustom, meKaomoji, meEmoji } from '../txtLib.js';
 import { patPresets, patCustoms, mePatPresets, mePatCustoms, addMePat, removeMePat, getMePatSel, setMePatSel, patSymPresets, patSymCustoms, addPatSym, patSyms, getPatSymSel, setPatSymSel, formatPat } from '../patLib.js';
 
@@ -2311,13 +2311,10 @@ export default async function pageChat(view) {
     await put('cards', c);
   }
 
-  let patTaText = null;   // 面板里点击发送的文案（下一次 patTa 用完即清）
-
   async function patTa() {
-    /* 面板里点击的文案（"t"/"u" 替换成双方昵称）+ 前后包裹符号；没传就用选中的/默认 */
-    const sel = patTaText || getMePatSel();
-    patTaText = null;
-    await sched.addMessage({ role: 'sys', type: 'sys', text: formatPat(fillNick(sel || '你拍了拍 TA')) });
+    /* 双击头像 → 发选中的文案（"t"/"u" 视角替换：自己显示「我」）+ 前后包裹符号 */
+    const sel = getMePatSel();
+    await sched.addMessage({ role: 'sys', type: 'sys', text: formatPat(fillNickPat(sel || '"u" 拍了拍 "t"')) });
   }
   async function patMe() {
     await sched.addMessage({ role: 'sys', type: 'sys', text: formatPat('你拍了拍自己') });
@@ -2333,31 +2330,24 @@ export default async function pageChat(view) {
     function taRow(t, badge) {
       return el('div', { class: 'card-item' }, [
         el('div', { class: 'ct' }, [
-          el('span', { text: formatPat(fillNick(t)) }),
+          el('span', { text: formatPat(fillNickPat(t)) }),
           el('div', { class: 'row', style: { gap: '6px', marginTop: '5px' } }, [el('span', { class: 'badge', text: badge })])
         ])
       ]);
     }
-    /* 我的拍一拍条目：点条目直接发送；「设为头像」设为双击头像默认；× 删除（自定义） */
+    /* 我的拍一拍条目：点击 = 选择（双击 TA 头像就发这条）；× 删除（自定义） */
     function meRow(t, badge, sel, removable) {
       const chosen = sel === t;
-      return el('div', { class: 'card-item', onclick: async () => {
-        patTaText = t;
-        ctl.close();
-        await patTa();
-        toast('已拍一拍');
+      return el('div', { class: 'card-item', onclick: () => {
+        setMePatSel(chosen ? null : t);
+        toast(chosen ? '已取消，双击头像用默认' : '已选择，双击头像就发这条');
+        render();
       } }, [
         el('div', { class: 'ct' }, [
-          el('span', { text: formatPat(fillNick(t)) }),
+          el('span', { text: formatPat(fillNickPat(t)) }),
           el('div', { class: 'row', style: { gap: '6px', marginTop: '5px', flexWrap: 'wrap' } }, [
             el('span', { class: 'badge', text: badge }),
-            chosen ? el('span', { class: 'badge', style: { color: 'var(--primary)', borderColor: 'var(--primary)' }, text: '双击头像用这条' }) : null,
-            el('button', { class: 'btn sm', onclick: (e) => {
-              e.stopPropagation();
-              setMePatSel(t);
-              toast('双击头像就发这条');
-              render();
-            } }, [chosen ? '仍用这条' : '设为头像']),
+            chosen ? el('span', { class: 'badge', style: { color: 'var(--primary)', borderColor: 'var(--primary)' }, text: '已选择' }) : null,
             removable ? el('button', { class: 'btn sm', style: { color: 'var(--danger)' }, onclick: (e) => {
               e.stopPropagation();
               removeMePat(t);
@@ -2397,7 +2387,7 @@ export default async function pageChat(view) {
         node.appendChild(el('div', { class: 'hint', style: { marginTop: '10px' }, text: 'TA 拍你和你拍 TA 用同一个包裹符号，在「我的拍一拍」页签里换。' }));
       } else {
         const sel = getMePatSel();
-        node.appendChild(el('div', { class: 'hint', text: '点击发送给 TA · 格式：（你的名字）+ 动作内容；"t"=TA 的昵称，"u"=你的昵称。点 ★ 的那条双击 TA 头像也会发。' }));
+        node.appendChild(el('div', { class: 'hint', text: '点一条选择，之后双击 TA 的头像就发这条；自己显示为「我」，对方显示昵称。没选过就是默认的拍一拍。' }));
         const list = el('div', { class: 'card flush', style: { marginTop: '10px' } });
         mePatPresets().forEach((t) => list.appendChild(meRow(t, '预设', sel, false)));
         mePatCustoms().forEach((t) => list.appendChild(meRow(t, '自定义', sel, true)));

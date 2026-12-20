@@ -177,6 +177,15 @@ export function fillNick(text) {
   return text.replace(/["“”'‘’]t["“”'‘’]/g, ta).replace(/["“”'‘’]u["“”'‘’]/g, me);
 }
 
+/** 拍一拍专用视角：自己永远显示「我」，对方显示昵称——
+    我拍 TA：「♡ 我 悄悄戳了戳 小A ♡」；TA 拍我：「♡ 小A 悄悄戳了戳 我 ♡」 */
+export function fillNickPat(text) {
+  if (!text || typeof text !== 'string') return text;
+  if (!/["“”'‘’]/.test(text)) return text;
+  const ta = state.role.name || 'TA';
+  return text.replace(/["“”'‘’]t["“”'‘’]/g, ta).replace(/["“”'‘’]u["“”'‘’]/g, '我');
+}
+
 async function buildOne(pool, params) {
   let usePool = pool;
   // 灵感拾取：有概率把你说过的话当普通字卡用 —— 和字卡同权重混进抽卡池，参与拼接

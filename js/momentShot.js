@@ -30,10 +30,10 @@ const TXT_DIM = '#8f9095';
 const TA_BUB = '#ffffff';
 const ME_BUB = '#2f3239';
 
-/** 截最近一段聊天，发一条他视角的朋友圈 */
+/** 截最近一段聊天，发一条他视角的朋友圈（含拍一拍系统消息、图片/表情包原样入画） */
 export async function taPostChatShot() {
   const messages = (await all('messages'))
-    .filter((m) => !m.deleted && m.state !== 'recalled' && m.role !== 'sys')
+    .filter((m) => !m.deleted && m.state !== 'recalled')
     .sort((a, b) => a.ts - b.ts)
     .slice(-14);
   if (!messages.length) throw new Error('还没有可以截的聊天');
@@ -57,14 +57,34 @@ async function renderShot(messages) {
   const ctx = canvas.getContext('2d');
   ctx.font = `${FS}px ${FONT}`;
 
-  const rows = messages.map((m) => {
+  const IMG_W = 280;   // 图片/表情包气泡的基准宽度
+
+  /* 组装行：sys（拍一拍等）居中小字；图片/表情包画真图；其余文字气泡 */
+  const rows = [];
+  for (const m of messages) {
+    if (m.role === 'sys') {
+      const lines = wrapText(ctx, String(m.text || ''), W - PAD * 2 - 80);
+      rows.push({ sys: true, lines, h: Math.max(44, lines.length * 30 + 18) });
+      continue;
+    }
     const mine = m.role === 'ta';   // 他的手机里，自己的消息在右边
+    if ((m.type === 'image' || m.type === 'sticker') && m.mediaId) {
+      const img = await loadImage(await mediaURL(m.mediaId));
+      if (img) {
+        const iw = img.naturalWidth || img.width || 1;
+        const ih = img.naturalHeight || img.height || 1;
+        let bw = IMG_W, bh = Math.round(bw * (ih / iw));
+        if (bh > 380) { bh = 380; bw = Math.round(bh * (iw / ih)); }
+        rows.push({ m, mine, img, bubbleW: bw, bubbleH: bh, h: Math.max(AV, bh) });
+        continue;
+      }
+    }
     const lines = wrapText(ctx, preview(m), MAX_BUB - BPAD_X * 2);
     const widest = lines.reduce((w, line) => Math.max(w, ctx.measureText(line).width), 0);
     const bubbleW = Math.max(96, Math.min(MAX_BUB, widest + BPAD_X * 2));
     const bubbleH = Math.max(52, lines.length * LH + BPAD_Y * 2);
-    return { m, mine, lines, bubbleW, bubbleH, h: Math.max(AV, bubbleH) };
-  });
+    rows.push({ m, mine, lines, bubbleW, bubbleH, h: Math.max(AV, bubbleH) });
+  }
 
   const bodyH = rows.reduce((sum, r) => sum + r.h + GAP, 0);
   const H = Math.max(SHOT_H, HEADER + TIME_H + bodyH + FOOTER);
@@ -76,7 +96,7 @@ async function renderShot(messages) {
   ctx.scale(2, 2);
   ctx.font = `${FS}px ${FONT}`;
 
-  const myAv = await loadImage(state.skin.avatarMeId ? await mediaURL(state.skin.avatarMeId) : '');
+  const myAv = await loadImage(await mediaURL(state.role.chatAvatarMeId || state.skin.avatarMeId || ''));
   const taAv = await loadImage(await roleAvatarSrc());
   const taName = state.role.name || 'TA';
 
@@ -120,6 +140,19 @@ async function renderShot(messages) {
   /* 消息 */
   let y = startY;
   for (const r of rows) {
+    /* 拍一拍等系统消息：居中灰色小字，无头像无气泡 */
+    if (r.sys) {
+      ctx.fillStyle = '#9aa0a8';
+      ctx.font = `20px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      r.lines.forEach((line, i) => {
+        ctx.fillText(line, W / 2, y + r.h / 2 + (i - (r.lines.length - 1) / 2) * 30);
+      });
+      y += r.h + GAP;
+      continue;
+    }
+
     const avX = r.mine ? W - PAD - AV : PAD;
     const avY = y + (r.h - AV) / 2;
     drawAvatar(ctx, r.mine ? taAv : myAv, avX, avY, AV,
@@ -128,17 +161,29 @@ async function renderShot(messages) {
     const bx = r.mine ? avX - 16 - r.bubbleW : avX + AV + 16;
     const by = y + (r.h - r.bubbleH) / 2;
 
-    roundRect(ctx, bx, by, r.bubbleW, r.bubbleH, 20);
-    ctx.fillStyle = r.mine ? ME_BUB : TA_BUB;
-    ctx.fill();
+    if (r.img) {
+      /* 图片/表情包：白底圆角气泡内画原图 */
+      roundRect(ctx, bx, by, r.bubbleW, r.bubbleH, 20);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.save();
+      roundRect(ctx, bx, by, r.bubbleW, r.bubbleH, 20);
+      ctx.clip();
+      ctx.drawImage(r.img, bx, by, r.bubbleW, r.bubbleH);
+      ctx.restore();
+    } else {
+      roundRect(ctx, bx, by, r.bubbleW, r.bubbleH, 20);
+      ctx.fillStyle = r.mine ? ME_BUB : TA_BUB;
+      ctx.fill();
 
-    ctx.fillStyle = r.mine ? '#ffffff' : TXT;
-    ctx.font = `${FS}px ${FONT}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    r.lines.forEach((line, i) => {
-      ctx.fillText(line, bx + BPAD_X, by + BPAD_Y + i * LH + 2);
-    });
+      ctx.fillStyle = r.mine ? '#ffffff' : TXT;
+      ctx.font = `${FS}px ${FONT}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      r.lines.forEach((line, i) => {
+        ctx.fillText(line, bx + BPAD_X, by + BPAD_Y + i * LH + 2);
+      });
+    }
 
     y += r.h + GAP;
   }
@@ -156,9 +201,9 @@ async function renderShot(messages) {
 }
 
 function preview(m) {
-  if (m.type === 'image') return '[图片]';
-  if (m.type === 'sticker') return '[表情]';
   if (m.type === 'voice') return '[语音]';
+  if (m.type === 'dice') return '[骰子]';
+  if (m.type === 'coin') return '[决策币]';
   if (m.type === 'transfer') return `[转账 ¥${money(m.amount)}]`;
   if (m.type === 'packet') return `[红包 ¥${money(m.amount)}]`;
   return String(m.text || '');
