@@ -742,7 +742,8 @@ export default async function pageChat(view) {
   }
 
   function bubbleNode(m) {
-    if (m.role === 'sys') return el('div', { class: 'sys', dataset: { id: m.id } }, [m.text]);
+    /* 拍一拍消息存的是模板，显示时按我的视角替换（u→「我」，t→TA 昵称）+ 包裹符号 */
+    if (m.role === 'sys') return el('div', { class: 'sys', dataset: { id: m.id } }, [m.pat ? formatPat(fillNickPat(m.text)) : m.text]);
     const mine = m.role === 'me';
     const body = el('div', { class: 'body' });
 
@@ -2312,13 +2313,13 @@ export default async function pageChat(view) {
   }
 
   async function patTa() {
-    /* 双击头像 → 发选中的文案（"t"/"u" 视角替换：自己显示「我」）+ 前后包裹符号 */
+    /* 双击 TA 头像 → 落库存原始模板（pat:1），渲染时我的视角替换：自己显示「我」 */
     const sel = getMePatSel();
-    await sched.addMessage({ role: 'sys', type: 'sys', text: formatPat(fillNickPat(sel || '"u" 拍了拍 "t"')) });
+    await sched.addMessage({ role: 'sys', type: 'sys', pat: 1, text: sel || '"u" 拍了拍 "t"' });
   }
   async function patMe() {
-    /* 拍自己：同款格式，自己显示「我」 */
-    await sched.addMessage({ role: 'sys', type: 'sys', text: formatPat(fillNickPat('"u" 悄悄戳了戳自己')) });
+    /* 双击自己头像 → 拍自己，同样存模板 */
+    await sched.addMessage({ role: 'sys', type: 'sys', pat: 1, text: '"u" 悄悄戳了戳自己' });
   }
 
   /* ---------------- 拍一拍面板 ----------------

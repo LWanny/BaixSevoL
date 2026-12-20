@@ -186,6 +186,15 @@ export function fillNickPat(text) {
   return text.replace(/["“”'‘’]t["“”'‘’]/g, ta).replace(/["“”'‘’]u["“”'‘’]/g, '我');
 }
 
+/** 拍一拍 TA 视角：TA 自己显示「我」，用户显示昵称——TA 的聊天截图里用。
+    同一条拍一拍消息，我的屏幕按 fillNickPat 替换，TA 的截图按它替换，两边各自成立 */
+export function fillNickPatTa(text) {
+  if (!text || typeof text !== 'string') return text;
+  if (!/["“”'‘’]/.test(text)) return text;
+  const me = state.role.chatNicknameMe || '我';
+  return text.replace(/["“”'‘’]t["“”'‘’]/g, '我').replace(/["“”'‘’]u["“”'‘’]/g, me);
+}
+
 async function buildOne(pool, params) {
   let usePool = pool;
   // 灵感拾取：有概率把你说过的话当普通字卡用 —— 和字卡同权重混进抽卡池，参与拼接

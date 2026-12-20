@@ -3,7 +3,7 @@
    聊天页只订阅事件做渲染，因此离开聊天页时回复仍会继续。 */
 
 import { put, all, bulkPut, kvGet, kvSet } from './store.js';
-import { buildReply, buildProactive, eligible, drawCards, delayFor, fillNickPat } from './engine.js';
+import { buildReply, buildProactive, eligible, drawCards, delayFor } from './engine.js';
 import { cfg } from './pinyinConfig.js';
 import { state } from './state.js';
 import { uid, chance, rndInt, pick } from './util.js';
@@ -93,8 +93,9 @@ async function runSteps(steps) {
       continue;
     }
     if (s.kind === 'pat') {
-      const { pickPat, formatPat } = await import('./patLib.js');
-      await addMessage({ role: 'sys', type: 'sys', text: formatPat(fillNickPat(pickPat())) });
+      /* 落库存原始模板（pat:1），渲染时按查看者视角替换——聊天页是我视角，TA 截图是 TA 视角 */
+      const { pickPat } = await import('./patLib.js');
+      await addMessage({ role: 'sys', type: 'sys', pat: 1, text: pickPat() });
       continue;
     }
     if (s.kind === 'call-request') {

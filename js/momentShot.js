@@ -7,6 +7,8 @@ import { uid } from './util.js';
 import { state, roleAvatarSrc } from './state.js';
 import { mediaURL, saveMedia } from './media.js';
 import { pickMomentSong, scheduleFriendReplies } from './momentsAI.js';
+import { fillNickPatTa } from './engine.js';   // 拍一拍模板按 TA 视角替换（TA 自己显示「我」）
+import { formatPat } from './patLib.js';
 
 const W = 750;
 const PAD = 34;
@@ -63,7 +65,9 @@ async function renderShot(messages) {
   const rows = [];
   for (const m of messages) {
     if (m.role === 'sys') {
-      const lines = wrapText(ctx, String(m.text || ''), W - PAD * 2 - 80);
+      /* 拍一拍消息：模板按 TA 的视角替换——TA 自己显示「我」，用户显示昵称 */
+      const text = m.pat ? formatPat(fillNickPatTa(String(m.text || ''))) : String(m.text || '');
+      const lines = wrapText(ctx, text, W - PAD * 2 - 80);
       rows.push({ sys: true, lines, h: Math.max(44, lines.length * 30 + 18) });
       continue;
     }
