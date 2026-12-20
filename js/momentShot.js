@@ -103,6 +103,8 @@ async function renderShot(messages) {
   const myAv = await loadImage(await mediaURL(state.role.chatAvatarMeId || state.skin.avatarMeId || ''));
   const taAv = await loadImage(await roleAvatarSrc());
   const taName = state.role.name || 'TA';
+  /* TA 视角的聊天顶栏：TA 看到的对话对象是「我」，标题显示我的昵称 */
+  const myName = state.role.chatNicknameMe || '我';
 
   /* 背景 + 顶栏 */
   ctx.fillStyle = BG;
@@ -130,7 +132,7 @@ async function renderShot(messages) {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = TXT;
   ctx.font = `600 30px ${FONT}`;
-  ctx.fillText(taName, W / 2, HEADER / 2 - 9);
+  ctx.fillText(myName, W / 2, HEADER / 2 - 9);
   ctx.fillStyle = TXT_DIM;
   ctx.font = `20px ${FONT}`;
   ctx.fillText(state.role.status || '在线', W / 2, HEADER / 2 + 22);

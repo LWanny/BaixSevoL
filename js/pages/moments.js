@@ -14,7 +14,7 @@ import { openMomentsManage } from '../momentManage.js';
 import { resolveSongUrl } from '../musicapi.js';
 import {
   normalizeMoment, scheduleReactions, scheduleReplyBack, scheduleLikeBack,
-  flushReactions, onMoments, offMoments
+  flushReactions, onMoments, offMoments, countMomentsUnread
 } from '../momentsAI.js';
 
 let timer = null;
@@ -28,6 +28,13 @@ export default async function pageMoments(view) {
   const taName = () => state.role.name || 'TA';
   /* 朋友圈里「我」的显示名（设置里可改，空则用「我」） */
   const myName = () => state.skin?.mnNameMe || '我';
+
+  /* 消息提示：上次看过之后 TA 有新动静，进页面 toast 一声，然后把红点清零 */
+  try {
+    const n = await countMomentsUnread();
+    await kvSet('momentsReadTs', Date.now());
+    if (n > 0) toast(n === 1 ? '朋友圈有 1 条新消息' : `朋友圈有 ${n} 条新消息`);
+  } catch { /* ignore */ }
 
   await flushReactions();
   await paint();

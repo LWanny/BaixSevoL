@@ -10,6 +10,7 @@ import { storageEstimate, clearAll, all } from '../store.js';
 import { notifySupported, requestNotifyPermission, playSound } from '../notify.js';
 import { toast, confirmBox, alertBox, actionSheet, sheet } from '../ui.js';
 import { openBulkImport } from '../bulkimport.js';
+import { countMomentsUnread } from '../momentsAI.js';
 
 let view = null;
 
@@ -27,6 +28,9 @@ export default async function pageMe(v) {
 async function render() {
   view.innerHTML = '';
   const wrap = el('div', { class: 'page' });
+
+  /* 朋友圈入口的红点：TA 的新动静数（进朋友圈后清零） */
+  const momentsUnread = await countMomentsUnread().catch(() => 0);
 
   /* ---- 顶部：我与 TA ---- */
   const meAv = el('div', { class: 'avatar lg' });
@@ -60,7 +64,7 @@ async function render() {
     row('IC-MIO-018', '我的名字', `来信抬头与写信署名：${state.settings.myName || '我'}`, editMyName),
     row('IC-MIO-013', '装扮与主题', '全局背景 · 气泡 · 壁纸 · 头像', () => go('/skin')),
     row('IC-CRD-001', '字卡库', 'TA 回复的唯一来源', () => go('/cards')),
-    row('IC-MOM-001', '朋友圈', 'TA 的动态与我的主页', () => go('/moments')),
+    row('IC-MOM-001', '朋友圈', 'TA 的动态与我的主页', () => go('/moments'), 'chev', momentsUnread),
     row('IC-MIO-039', '商城', '本地小卖部 · 买点小东西送 TA', () => go('/shop')),
     row('IC-MIO-041', '拼夕夕', '拼着买 · 更便宜', () => go('/pdd')),
     row('IC-MIO-042', '通牌', '只以字卡交流', () => go('/tong')),
@@ -202,13 +206,14 @@ function section(title, node) {
   ]);
 }
 
-function row(icon, title, sub, onclick, right = 'chev') {
+function row(icon, title, sub, onclick, right = 'chev', badge = 0) {
   return el('div', { class: 'list-item', onclick }, [
     iconImg(icon),
     el('div', { class: 'li-main' }, [
       el('div', { class: 'li-title', text: title }),
       sub ? el('div', { class: 'li-sub', text: sub }) : null
     ]),
+    badge > 0 ? el('span', { text: badge > 99 ? '99+' : String(badge), style: { flexShrink: '0', background: '#ff4d4f', color: '#fff', fontSize: '11px', lineHeight: '1', padding: '4px 8px', borderRadius: '999px' } }) : null,
     right === 'chev' ? iconImg('IC-MIO-004', 'chev') : null
   ]);
 }

@@ -321,6 +321,33 @@ export async function flushReactions() {
   return changed;
 }
 
+/* ---------------- 我视角的「朋友圈消息提示」 ----------------
+   上次查看朋友圈（kv: momentsReadTs）之后，TA 侧的新动静：
+   ① TA 发的新动态 ② TA 在我的动态下的新评论 / 新点赞 ③ TA 回复我的评论。
+   好友的点赞评论不算（不是发给「我」的消息）。 */
+export async function countMomentsUnread() {
+  const readTs = Number(await kvGet('momentsReadTs', 0)) || 0;
+  const list = await all('moments');
+  let n = 0;
+  for (const raw of list) {
+    if (raw.deleted) continue;
+    const m = normalizeMoment(raw);
+    if (m.author === 'ta') {
+      if (m.ts > readTs) n++;
+      const mineIds = new Set(m.comments.filter((c) => c.who === 'me').map((c) => c.id));
+      for (const c of m.comments) {
+        if (c.who === 'ta' && !c.friend && c.replyTo && mineIds.has(c.replyTo) && c.ts > readTs) n++;
+      }
+    } else {
+      for (const c of m.comments) {
+        if (c.who === 'ta' && c.ts > readTs) n++;
+      }
+      if (m.likes.some((l) => l.who === 'ta' && l.ts > readTs)) n++;
+    }
+  }
+  return n;
+}
+
 /* ---------------- 常驻循环 ---------------- */
 let timer = null;
 

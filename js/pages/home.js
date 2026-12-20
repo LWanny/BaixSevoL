@@ -11,6 +11,7 @@ import { all } from '../store.js';
 import { createWidgetHost } from '../widget.js';
 import { toast } from '../ui.js';
 import * as mail from '../letters.js';
+import { countMomentsUnread } from '../momentsAI.js';
 
 const MOODS = [
   { icon: 'IC-MOD-001', name: '开心' },
@@ -70,6 +71,9 @@ export default async function pageHome(view) {
   const chatMsgs = messages.filter((m) => m.type !== 'tong');
   const unread = chatMsgs.filter((m) => m.role === 'ta' && !m.read).length;
   setUnread(unread);
+
+  /* 朋友圈消息提示：TA 的新动态 / 评论 / 点赞（看过朋友圈后清零） */
+  const momentsUnread = await countMomentsUnread().catch(() => 0);
 
   const inbox = (await mail.allLetters()).filter((l) => l.dir === 'in');
   const unreadMail = inbox.filter((l) => !l.read).length;
@@ -141,7 +145,10 @@ export default async function pageHome(view) {
   /* 单个应用图标小组件（手机主屏式的独立图标，可单独移动） */
   function renderApp(w) {
     const c = w.config || {};
-    const badge = c.badge === 'unread' ? unread : 0;
+    /* 角标按 path 识别（不依赖落库 config，旧主屏布局也能显示）：
+       消息 = 未读消息数；朋友圈 = TA 的新动静数（新动态/评论/点赞） */
+    const badge = (c.badge === 'unread' || c.path === '/chat') ? unread
+      : c.path === '/moments' ? momentsUnread : 0;
     return el('div', {
       class: 'app' + (c.tone === 'accent' ? ' accent' : ''),
       onclick: (e) => { e.stopPropagation(); go(c.path); }
