@@ -792,14 +792,13 @@ export default async function pageChat(view) {
     }
 
     if (m.type === 'image') {
-      const img = el('img', { alt: '图片' });
+      const img = el('img', { alt: '图片', style: { maxWidth: '200px', borderRadius: '10px', display: 'block' } });
       mediaURL(m.mediaId).then((u) => { if (u) img.src = u; });
       content.appendChild(img);
     } else if (m.type === 'sticker') {
-      const img = el('img', { alt: '表情', style: { width: '110px', borderRadius: '8px' } });
+      /* 表情包：无气泡直出（和对方发的一致），放大到参考图那种大图效果 */
+      const img = el('img', { alt: '表情', style: { maxWidth: '180px', maxHeight: '240px', borderRadius: '10px', display: 'block' } });
       mediaURL(m.mediaId).then((u) => { if (u) img.src = u; });
-      content.style.background = 'transparent';
-      content.style.padding = '0';
       content.appendChild(img);
     } else if (m.type === 'voice') {
       content.appendChild(audioEl(m.mediaId));
@@ -922,8 +921,6 @@ export default async function pageChat(view) {
       img.style.background = '#fff';
       img.style.display = 'block';
       mediaURL(m.mediaId).then((u) => { if (u) img.src = u; });
-      content.style.background = 'transparent';
-      content.style.padding = '0';
       content.appendChild(img);
     } else if (m.type === 'choice') {
       content.appendChild(el('div', { text: m.text }));
@@ -1162,7 +1159,10 @@ export default async function pageChat(view) {
       });
     }
 
-    body.appendChild(el('div', { class: 'bub ' + (mine ? 'me' : 'ta') }, [content, meta]));
+    /* 图片 / 表情包 / 涂鸦 / 骰子 / 决策币：无气泡直出（参考对方表情包的效果） */
+    const FREE_TYPES = ['image', 'sticker', 'graffiti', 'dice', 'coin'];
+    const bubCls = (FREE_TYPES.includes(m.type) ? 'bub-free ' : 'bub ') + (mine ? 'me' : 'ta');
+    body.appendChild(el('div', { class: bubCls }, [content, meta]));
 
     const node = el('div', { class: 'msg ' + (mine ? 'me' : 'ta'), dataset: { id: m.id } }, [avNode(mine), body]);
     return node;   // 长按留给系统文本选择（局部引用），菜单走双击 / more 按钮

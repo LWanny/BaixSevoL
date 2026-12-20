@@ -168,12 +168,9 @@ async function renderShot(messages) {
     const by = y + (r.h - r.bubbleH) / 2;
 
     if (r.img) {
-      /* 图片/表情包：白底圆角气泡内画原图 */
-      roundRect(ctx, bx, by, r.bubbleW, r.bubbleH, 20);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
+      /* 图片/表情包：无气泡直出（与聊天界面一致），圆角裁剪画原图 */
       ctx.save();
-      roundRect(ctx, bx, by, r.bubbleW, r.bubbleH, 20);
+      roundRect(ctx, bx, by, r.bubbleW, r.bubbleH, 14);
       ctx.clip();
       ctx.drawImage(r.img, bx, by, r.bubbleW, r.bubbleH);
       ctx.restore();

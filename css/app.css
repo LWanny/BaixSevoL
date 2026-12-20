@@ -3447,6 +3447,16 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 .msg-flash { animation: msgFlash 1.5s ease; }
 @keyframes msgFlash { 0%,100% { box-shadow: none; } 25%,60% { box-shadow: 0 0 0 3px rgba(212,113,142,.45); border-radius: 14px; } }
 
+/* 无气泡直出：图片 / 表情包 / 涂鸦 / 骰子 / 决策币（内容不带外框，时间行保留在下面） */
+.bub-free { max-width: 100%; display: flex; flex-direction: column; }
+.bub-free .content { padding: 0; background: transparent; border: none; position: relative; font-size: 14.5px; line-height: 1.5; }
+.bub-free .content img { max-width: 200px; border-radius: 10px; cursor: pointer; display: block; }
+.bub-free .meta { display: flex; align-items: center; gap: 7px; font-size: 10.5px; color: var(--txt-mute); padding: 4px 3px 0; }
+.bub-free.me .meta { flex-direction: row-reverse; }
+.bub-free .meta .more { display: flex; opacity: .75; cursor: pointer; }
+.bub-free .meta .more .ico, .bub-free .meta .more .ico-img { width: 13px; height: 13px; }
+.bub-free .quote { border-left: 3px solid var(--txt-mute); background: rgba(127,127,127,.14); padding: 5px 9px; border-radius: 6px; font-size: 12.5px; margin-bottom: 6px; color: var(--txt-dim); opacity: .88; }
+
 /* 情绪字卡库 · 词块 */
 .emo-chip { border: none; background: #f4f5f7; color: #2a2f36; border-radius: 14px; padding: 8px 14px; font-size: 14px; cursor: pointer; transition: transform .12s ease; }
 .emo-chip:active { transform: scale(.92); }
