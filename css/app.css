@@ -3464,6 +3464,26 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 .trace-none { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
   font-size: 13px; color: #8b95a3; white-space: nowrap; }
 .trace-tip { font-size: 13px; color: var(--txt-dim, #6b7686); min-height: 18px; text-align: center; padding: 0 10px; }
+
+/* 位置卡片：上半地图（真实=高德静态图；虚构=渐变路网占位）+ 下半名称/地址/天气 */
+.loc-sheet { display: flex; flex-direction: column; gap: 4px; }
+.loc-fps { display: flex; flex-direction: column; gap: 6px; }
+.loc-fp { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #f6f7f9; border-radius: 10px; }
+.loc-fp-n { font-size: 13.5px; font-weight: 600; }
+.loc-fp-a { font-size: 11.5px; color: var(--txt-mute, #9aa1ab); margin-top: 1px; }
+.loc-card { overflow: hidden; }
+.loc-map { position: relative; height: 118px; background: #e8eef4; }
+.loc-map img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.loc-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%);
+  font-size: 30px; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); pointer-events: none; }
+.loc-road { position: absolute; background: rgba(255,255,255,.55); border-radius: 3px; }
+.loc-road.r1 { left: -18%; top: 40%; width: 136%; height: 7px; transform: rotate(-9deg); }
+.loc-road.r2 { left: 30%; top: -18%; width: 6px; height: 136%; transform: rotate(11deg); }
+.loc-road.r3 { left: -10%; top: 72%; width: 90%; height: 4px; transform: rotate(4deg); background: rgba(255,255,255,.4); }
+.loc-body { padding: 9px 12px 10px; background: #fff; }
+.loc-name { font-size: 14.5px; font-weight: 600; color: #23262b; }
+.loc-addr { font-size: 12px; color: var(--txt-mute, #9aa1ab); margin-top: 2px; line-height: 1.45; }
+.loc-weather { font-size: 11.5px; color: #3178c6; margin-top: 5px; }
 /* 局部引用：气泡文字可选字；选区旁浮出「引用」按钮 */
 .chat-scroll .msg .content { user-select: text; -webkit-user-select: text; }
 .frag-quote-btn { position: fixed; z-index: 9960; padding: 8px 20px; border: none; border-radius: 18px;

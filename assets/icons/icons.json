@@ -1061,6 +1061,16 @@
       "file": "assets/icons/misc/IC-MIO-049.svg",
       "replaced": false,
       "replacement": null
+    },
+    {
+      "id": "IC-MIO-050",
+      "name": "位置",
+      "desc": "分享真实或虚构地点",
+      "category": "MIO",
+      "categoryName": "通用",
+      "file": "assets/icons/misc/IC-MIO-050.svg",
+      "replaced": false,
+      "replacement": null
     }
   ]
 }

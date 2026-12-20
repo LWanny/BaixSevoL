@@ -22,6 +22,7 @@ import { makeZip, readZip } from '../zip.js';
 import { fillNick, fillNickPat, KAOMOJI_GROUPS, EMOJI_GROUPS, KAOMOJI, EMOJI } from '../engine.js';   // 占位符兜底 + TA 表情库的颜文字/emoji 词库
 import { kaomojiCustom, emojiCustom, meKaomoji, meEmoji } from '../txtLib.js';
 import { patPresets, patCustoms, mePatPresets, mePatCustoms, addMePat, removeMePat, getMePatSel, setMePatSel, patSymPresets, patSymCustoms, addPatSym, patSyms, getPatSymSel, setPatSymSel, formatPat } from '../patLib.js';
+import { getAmapKey, setAmapKey, fakePlaces, addFakePlace, removeFakePlace, sendMyLocation, sendTaLocation } from '../location.js';   // 位置：真实定位卡片 + TA 虚构地点
 
 let cleanups = [];
 
@@ -294,7 +295,7 @@ export default async function pageChat(view) {
   const selIds = new Set();
   let menuLayer = null;
   let mbCount = null;
-  const TYPE_LABEL = { image: '[图片]', sticker: '[表情]', voice: '[语音]', dice: '[骰子]', coin: '[决策币]', graffiti: '[涂鸦]', link: '[链接]', transfer: '[转账]', packet: '[红包]', call: '[通话]' };
+  const TYPE_LABEL = { image: '[图片]', sticker: '[表情]', voice: '[语音]', dice: '[骰子]', coin: '[决策币]', graffiti: '[涂鸦]', link: '[链接]', transfer: '[转账]', packet: '[红包]', call: '[通话]', location: '[位置]' };
   const msgSnippet = (m) => fillNick((m.text || '').trim() || TYPE_LABEL[m.type] || '[消息]');
 
   /* 引用预览条 */
@@ -928,6 +929,35 @@ export default async function pageChat(view) {
       img.style.display = 'block';
       mediaURL(m.mediaId).then((u) => { if (u) img.src = u; });
       content.appendChild(img);
+    } else if (m.type === 'location') {
+      /* 位置卡片：上半地图（真实=高德静态图；虚构=渐变路网占位）+ 下半名称地址天气 */
+      const L = m.loc || {};
+      content.style.padding = '0';
+      content.style.overflow = 'hidden';
+      content.style.minWidth = '230px';
+      content.classList.add('loc-card');
+      const map = el('div', { class: 'loc-map' });
+      if (L.mapId) {
+        const im = el('img', { alt: '位置地图' });
+        mediaURL(L.mapId).then((u) => { if (u) im.src = u; });
+        map.appendChild(im);
+      } else {
+        /* 没有真图（虚构 / 未配 Key）：柔和渐变 + 两条浅色"道路"模拟地图 */
+        const palettes = [['#dce8f2', '#b6cede'], ['#e2efe0', '#b5d8bf'], ['#fbeae2', '#efccb2'], ['#ebe3f4', '#c7b6e4'], ['#f2e6ee', '#d9b8cc']];
+        let h = 0; for (const ch of String(L.name || 'x')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+        const pc = palettes[h % palettes.length];
+        map.style.background = `linear-gradient(150deg, ${pc[0]}, ${pc[1]})`;
+        map.appendChild(el('i', { class: 'loc-road r1' }));
+        map.appendChild(el('i', { class: 'loc-road r2' }));
+        map.appendChild(el('i', { class: 'loc-road r3' }));
+      }
+      map.appendChild(el('span', { class: 'loc-pin', text: '📍' }));
+      content.appendChild(map);
+      content.appendChild(el('div', { class: 'loc-body' }, [
+        el('div', { class: 'loc-name', text: L.name || '位置' }),
+        L.addr ? el('div', { class: 'loc-addr', text: L.addr }) : null,
+        L.weather ? el('div', { class: 'loc-weather', text: L.weather }) : null
+      ]));
     } else if (m.type === 'choice') {
       content.appendChild(el('div', { text: m.text }));
       const opts = el('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' } });
@@ -1147,7 +1177,7 @@ export default async function pageChat(view) {
 
     /* 气泡双击（两次轻点）→ 气泡上方浮层操作栏。
        用 pointerup 自检双击：iOS 会把快速双击当作缩放手势吞掉 click 事件 */
-    const MENU_TYPES = ['text', 'pinyin', 'image', 'sticker', 'graffiti', 'dice', 'coin', 'transfer', 'packet', 'call'];
+    const MENU_TYPES = ['text', 'pinyin', 'image', 'sticker', 'graffiti', 'dice', 'coin', 'transfer', 'packet', 'call', 'location'];
     if (MENU_TYPES.includes(m.type)) {
       let lastTap = 0, downPos = null;
       content.addEventListener('pointerdown', (e) => {
@@ -1730,6 +1760,87 @@ export default async function pageChat(view) {
     ]) });
   }
 
+  /* ---------------- 位置 ----------------
+     我：定位 → 高德逆地理 + 静态地图（Web服务 Key，只存本机）+ Open-Meteo 天气（免 Key）
+     TA：从我设置的虚构地点里随机挑一个发虚拟卡片 */
+  function openLocationSheet() {
+    const node = el('div', { class: 'loc-sheet' });
+
+    /* 高德 Key 设置（只存本机 localStorage） */
+    const keyIn = el('input', { class: 'input', placeholder: '粘贴高德 Web服务 Key（选「Web服务」类型）', value: getAmapKey() });
+    node.appendChild(el('div', { class: 'field' }, [
+      el('label', { text: '高德 Web服务 Key（免费注册 console.amap.com → 应用管理 → 添加Key；只存在本机）' }),
+      el('div', { class: 'row', style: { gap: '8px' } }, [
+        keyIn,
+        el('button', { class: 'btn sm', onclick: () => { setAmapKey(keyIn.value); toast('Key 已保存，只存在本机'); } }, ['保存'])
+      ]),
+      el('div', { class: 'muted tiny', text: '有 Key：位置卡片带真实地图与地址；天气走免 Key 的 Open-Meteo，不占额度。个人免费额度地理/逆地理/静态地图各约 5000 次/天。' })
+    ]));
+
+    /* 分享我的真实位置 */
+    const btnMe = el('button', { class: 'btn primary', style: { width: '100%' }, onclick: async () => {
+      btnMe.disabled = true; btnMe.textContent = '定位中…';
+      try {
+        await sendMyLocation();
+        toast('已分享你的位置');
+        ctl.close();
+      } catch (err) {
+        toast(err.message || '定位失败');
+        btnMe.disabled = false; btnMe.textContent = '分享我的真实位置';
+      }
+    } }, ['分享我的真实位置']);
+    node.appendChild(btnMe);
+
+    /* 让 TA 分享虚构位置 */
+    node.appendChild(el('button', { class: 'btn', style: { width: '100%', marginTop: '8px' }, onclick: async () => {
+      if (!(await fakePlaces()).length) { toast('先在下面添加虚构地点'); return; }
+      try {
+        await sendTaLocation();
+        toast(`${state.role.name || 'TA'} 分享了位置`);
+        ctl.close();
+      } catch (err) { toast(err.message || '发送失败'); }
+    } }, [`让 ${state.role.name || 'TA'} 分享位置（从虚构地点随机）`]));
+
+    /* 虚构地点管理：TA 的位置内容池 */
+    node.appendChild(el('div', { class: 'pk-group', style: { marginTop: '14px' }, text: '虚构地点（TA 分享位置时随机挑一个）' }));
+    const fpsWrap = el('div', { class: 'loc-fps' });
+    node.appendChild(fpsWrap);
+    const nameIn = el('input', { class: 'input', placeholder: '地点名称，如：我们常去的公园' });
+    const addrIn = el('input', { class: 'input', placeholder: '地址描述，如：城南河畔第三张长椅' });
+    node.appendChild(el('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, [
+      el('div', { style: { flex: '1', display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '0' } }, [nameIn, addrIn]),
+      el('button', { class: 'btn sm primary', style: { flexShrink: '0', alignSelf: 'flex-end' }, onclick: async () => {
+        if (!nameIn.value.trim()) { toast('写个地点名称'); return; }
+        await addFakePlace(nameIn.value, addrIn.value);
+        nameIn.value = ''; addrIn.value = '';
+        paintFps();
+        toast('已添加');
+      } }, ['添加'])
+    ]));
+
+    async function paintFps() {
+      fpsWrap.innerHTML = '';
+      const l = await fakePlaces();
+      if (!l.length) {
+        fpsWrap.appendChild(el('div', { class: 'muted tiny', text: '还没有虚构地点。' }));
+        return;
+      }
+      l.forEach((p) => {
+        fpsWrap.appendChild(el('div', { class: 'loc-fp' }, [
+          el('div', { style: { flex: '1', minWidth: '0' } }, [
+            el('div', { class: 'loc-fp-n', text: p.name }),
+            p.addr ? el('div', { class: 'loc-fp-a', text: p.addr }) : null
+          ]),
+          el('button', { class: 'btn sm', onclick: async () => { await removeFakePlace(p.id); paintFps(); } }, ['删除'])
+        ]));
+      });
+    }
+    paintFps();
+
+    const ctl = sheet({ title: '位置', node });
+    void ctl;
+  }
+
   /* ---------------- 「＋」功能面板 ---------------- */
   function openPlusPanel() {
     const items = [
@@ -1745,6 +1856,7 @@ export default async function pageChat(view) {
       { label: '骰子',   icon: 'IC-DIV-004', onSelect: rollDice },
       { label: '决策币', icon: 'IC-MIO-048', onSelect: rollCoin },
       { label: '踪迹',   icon: 'IC-MIO-049', onSelect: openTraceRadar },
+      { label: '位置',   icon: 'IC-MIO-050', onSelect: openLocationSheet },
       { label: '通话',   icon: 'IC-CHT-012', onSelect: openCallMenu },
       { label: '一起听', icon: 'IC-MIO-031', onSelect: () => go('/music') },
       { label: '语音',   icon: 'IC-CHT-003', onSelect: sendVoice },

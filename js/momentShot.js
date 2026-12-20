@@ -207,6 +207,7 @@ function preview(m) {
   if (m.type === 'voice') return '[语音]';
   if (m.type === 'dice') return '[骰子]';
   if (m.type === 'coin') return '[决策币]';
+  if (m.type === 'location') return '[位置]';
   if (m.type === 'transfer') return `[转账 ¥${money(m.amount)}]`;
   if (m.type === 'packet') return `[红包 ¥${money(m.amount)}]`;
   return String(m.text || '');
