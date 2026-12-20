@@ -134,6 +134,12 @@ function playCoinFlip(coin, m) {
   if (remain <= 100) { coin.classList.add('no-anim'); return; }
   coin.style.animationDuration = remain + 'ms';
   coin.classList.add('flip');
+  /* 翻滚期间不显示正/反，落定后再揭晓（换配色 + 填字） */
+  setTimeout(() => {
+    coin.classList.toggle('tail', m.value === '反面');
+    const fc = coin.querySelector('.ccoin-fc');
+    if (fc) fc.textContent = m.value === '反面' ? '反' : '正';
+  }, remain);
 }
 
 function buildDiceCube() {
@@ -1080,10 +1086,11 @@ export default async function pageChat(view) {
       else landDice(cube, m.value, true);
       content.appendChild(el('div', { class: 'cdice-wrap' }, [cube]));
     } else if (m.type === 'coin') {
-      /* 决策币：金面为正、银面为反，掷出后翻滚落定 */
-      const coin = el('div', { class: 'ccoin' + (m.value === '反面' ? ' tail' : '') },
-        [el('span', { class: 'ccoin-fc', text: m.value === '反面' ? '反' : '正' })]);
-      if (Date.now() - m.ts < COIN_FLIP_MS + 500) playCoinFlip(coin, m);
+      /* 决策币：金面为正、银面为反；掷出翻滚期间不剧透结果，落定后才揭晓正/反 */
+      const flipping = Date.now() - m.ts < COIN_FLIP_MS + 500;
+      const coin = el('div', { class: 'ccoin' + (!flipping && m.value === '反面' ? ' tail' : '') },
+        [el('span', { class: 'ccoin-fc', text: flipping ? '' : (m.value === '反面' ? '反' : '正') })]);
+      if (flipping) playCoinFlip(coin, m);
       content.appendChild(el('div', { class: 'coin-wrap' }, [coin]));
     } else if (m.type === 'link') {
       /* 链接分享卡：点开跳原站 */
