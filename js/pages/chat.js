@@ -1208,7 +1208,7 @@ export default async function pageChat(view) {
   function stateLabel(m) {
     if (m.role !== 'me') return '';
     if (m.type === 'ask') return '';
-    if (m.state === 'read') return '已读';
+    if (m.state === 'read') return '已阅';
     return m.type === 'text' ? '已发送' : '';
   }
 

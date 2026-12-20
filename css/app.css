@@ -31,11 +31,11 @@
   --global-bg-image:none;
   --global-bg-color:var(--bg);
   --chat-wallpaper:none;
-  --bubble-me:linear-gradient(135deg,#1c1e22,#3c4048);
-  --bubble-me-txt:#ffffff;
+  --bubble-me:#ffffff;
+  --bubble-me-txt:#16181c;
   --bubble-ta:#ffffff;
   --bubble-ta-txt:#16181c;
-  --bubble-radius:15px;
+  --bubble-radius:16px;
   --avatar-radius:50%;
 }
 
@@ -514,9 +514,10 @@ input.set-range::-moz-range-thumb{width:20px;height:20px;border:none;border-radi
 /* ---------- 聊天 ---------- */
 .chat-wrap{display:flex;flex-direction:column;height:100%}
 .chat-scroll{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:11px;
+  background-color:#f4f6f8;   /* 默认极浅灰白背景（干净简约；壁纸存在时作底色） */
   background-image:var(--chat-wallpaper);background-size:var(--chat-wallpaper-size,cover);background-position:var(--chat-wallpaper-pos,center);background-repeat:no-repeat}
 /* 时间分隔（参考图 2：2025/09/06 23:35 居中） */
-.divider{align-self:center;font-size:11px;color:var(--txt-mute);padding:2px 0}
+.divider{align-self:center;font-size:11px;color:#9aa1ab;letter-spacing:.02em;padding:2px 0}
 /* 每条消息：头像 + 内容栏（参考图 4：左右各带头像） */
 .msg{display:flex;gap:9px;align-items:flex-start;max-width:100%}
 .msg.me{flex-direction:row-reverse}
@@ -534,8 +535,10 @@ input.set-range::-moz-range-thumb{width:20px;height:20px;border:none;border-radi
   padding:9px 13px;border-radius:var(--bubble-radius);font-size:14.5px;line-height:1.5;
   word-break:break-word;white-space:pre-wrap;position:relative;
 }
-.bub.me .content{background:var(--bubble-me);color:var(--bubble-me-txt);border-top-right-radius:5px}
-.bub.ta .content{background:var(--bubble-ta);color:var(--bubble-ta-txt);border-top-left-radius:5px;border:1px solid var(--line)}
+.bub.me .content{background:var(--bubble-me);color:var(--bubble-me-txt);border-top-right-radius:5px;
+  border:1px solid var(--line);box-shadow:0 1px 2px rgba(31,41,55,.04),0 2px 8px rgba(31,41,55,.04)}
+.bub.ta .content{background:var(--bubble-ta);color:var(--bubble-ta-txt);border-top-left-radius:5px;border:1px solid var(--line);
+  box-shadow:0 1px 2px rgba(31,41,55,.04),0 2px 8px rgba(31,41,55,.04)}
 /* 元信息行：时间 · ⋮ · 状态（参考图 4） */
 .bub .meta{display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--txt-mute);padding:4px 3px 0}
 .bub.me .meta{flex-direction:row-reverse}

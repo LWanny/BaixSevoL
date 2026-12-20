@@ -230,8 +230,8 @@ export const DEFAULT_SKIN = {
   globalBgColor: '#ffffff',
   globalBgImageId: null,
   chatWallpaperId: null,
-  bubbleMe: 'linear-gradient(135deg,#1c1e22,#3c4048)',
-  bubbleMeTxt: '#ffffff',
+  bubbleMe: '#ffffff',            // 默认白色圆角消息框（干净简约风）
+  bubbleMeTxt: '#16181c',
   bubbleTa: '#ffffff',
   bubbleTaTxt: '#16181c',
   bubbleRadius: 15,
