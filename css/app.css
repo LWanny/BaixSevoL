@@ -3431,6 +3431,39 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 .ccoin.flip { animation: coinFlip 1.4s cubic-bezier(.2,.7,.3,1) both; }
 .ccoin.no-anim { animation: none; }
 @keyframes coinFlip { 0% { transform: rotateX(0deg) translateY(0); } 45% { transform: rotateX(560deg) translateY(-16px); } 100% { transform: rotateX(1120deg) translateY(0); } }
+
+/* 踪迹雷达：我在圆心，扫描线旋转一圈后揭晓 TA 的方位 */
+.trace-wrap { display: flex; flex-direction: column; align-items: center; gap: 13px; padding: 4px 0 8px; }
+.trace-radar { position: relative; width: 260px; height: 260px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(79,154,232,.12), rgba(79,154,232,.04) 68%);
+  border: 1.5px solid #c7d3e0; }
+.trace-ring { position: absolute; border: 1px dashed rgba(120,150,190,.42); border-radius: 50%; }
+.trace-cross { position: absolute; background: rgba(120,150,190,.32); }
+.trace-sweep { position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(79,154,232,.48), rgba(79,154,232,.14) 55deg, transparent 72deg);
+  animation: traceSpin 1.5s linear infinite; }
+.trace-sweep.hidden { display: none; }
+@keyframes traceSpin { to { transform: rotate(360deg); } }
+.trace-blip { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: #4f9ae8;
+  opacity: 0; animation: traceBlip 1.2s ease infinite; }
+@keyframes traceBlip { 0%,100% { opacity: 0; } 50% { opacity: .85; } }
+.trace-me { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+  width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff; background: #eef2f6;
+  box-shadow: 0 2px 8px rgba(0,0,0,.16); overflow: hidden; display: flex; align-items: center; justify-content: center;
+  font-size: 15px; color: #8b95a3; }
+.trace-me img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.trace-ta { position: absolute; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center;
+  animation: tracePop .55s cubic-bezier(.2,.9,.3,1.4) both; }
+@keyframes tracePop { from { transform: translate(-50%,-50%) scale(.25); opacity: 0; } to { transform: translate(-50%,-50%) scale(1); opacity: 1; } }
+.trace-av { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #fff; overflow: hidden;
+  background: #eef2f6; box-shadow: 0 2px 10px rgba(0,0,0,.18); display: flex; align-items: center; justify-content: center;
+  font-size: 15px; color: #8b95a3; }
+.trace-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.trace-dist { margin-top: 5px; font-size: 11px; color: #3178c6; background: #fff; border-radius: 999px;
+  padding: 2px 8px; box-shadow: 0 1px 4px rgba(0,0,0,.12); white-space: nowrap; }
+.trace-none { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+  font-size: 13px; color: #8b95a3; white-space: nowrap; }
+.trace-tip { font-size: 13px; color: var(--txt-dim, #6b7686); min-height: 18px; text-align: center; padding: 0 10px; }
 /* 局部引用：气泡文字可选字；选区旁浮出「引用」按钮 */
 .chat-scroll .msg .content { user-select: text; -webkit-user-select: text; }
 .frag-quote-btn { position: fixed; z-index: 9960; padding: 8px 20px; border: none; border-radius: 18px;

@@ -1662,6 +1662,74 @@ export default async function pageChat(view) {
     await sched.replyTo(m);
   }
 
+  /* ---------------- 踪迹雷达 ----------------
+     我在圆心，扫描线转一圈后揭晓：TA 在附近 → 头像出现在随机方位/远近（左右上下都有可能）；
+     不在 → 雷达上没有任何人。可反复「再测一次」。 */
+  function openTraceRadar() {
+    const SCOUT_MS = 2600;   // 扫描时长
+    const radar = el('div', { class: 'trace-radar' });
+    radar.appendChild(el('div', { class: 'trace-ring', style: { left: '25%', top: '25%', width: '50%', height: '50%' } }));
+    radar.appendChild(el('div', { class: 'trace-ring', style: { left: '10%', top: '10%', width: '80%', height: '80%' } }));
+    radar.appendChild(el('div', { class: 'trace-cross', style: { left: '50%', top: '6%', width: '1px', height: '88%' } }));
+    radar.appendChild(el('div', { class: 'trace-cross', style: { left: '6%', top: '50%', width: '88%', height: '1px' } }));
+    const sweep = el('div', { class: 'trace-sweep' });
+    radar.appendChild(sweep);
+    radar.appendChild(el('div', { class: 'trace-me' }, [
+      myAvSrc ? el('img', { src: myAvSrc }) : document.createTextNode('我')
+    ]));
+
+    const tip = el('div', { class: 'trace-tip', text: '正在扫描附近…' });
+    let timerId = null;
+
+    /* 揭晓：TA 在不在、在哪个方位、离多远 */
+    function reveal() {
+      if (!chance(55)) {
+        radar.appendChild(el('div', { class: 'trace-none', text: 'TA 不在你附近' }));
+        tip.textContent = '扫描完成：没有找到对方';
+        return;
+      }
+      const ang = Math.random() * Math.PI * 2;                 // 方位随机（0~360°）
+      const rad = 0.38 + Math.random() * 0.47;                 // 半径随机 → 远近都有
+      const px = 50 + Math.cos(ang) * rad * 50;
+      const py = 50 + Math.sin(ang) * rad * 50;
+      const dist = rndInt(3, 600);
+      const dirs = ['东', '东南', '南', '西南', '西', '西北', '北', '东北'];
+      const dir = dirs[Math.round(ang / (Math.PI / 4)) % 8];
+      const nearTxt = dist < 30 ? '就在旁边' : dist < 120 ? '很近' : dist < 350 ? '有点距离' : '稍远';
+      radar.appendChild(el('div', { class: 'trace-ta', style: { left: px + '%', top: py + '%' } }, [
+        el('div', { class: 'trace-av' }, [
+          avSrc ? el('img', { src: avSrc }) : document.createTextNode((state.role.name || 'TA').slice(0, 1))
+        ]),
+        el('div', { class: 'trace-dist', text: `${dir} · ${nearTxt} · ${dist}m` })
+      ]));
+      tip.textContent = `扫描完成：${state.role.name || 'TA'} 在你附近（${dir}方，距你 ${dist}m）`;
+    }
+
+    /* 一轮扫描：随机杂点闪现 + 扫描线旋转，结束后清场揭晓 */
+    function run() {
+      radar.querySelectorAll('.trace-blip, .trace-ta, .trace-none').forEach((n) => n.remove());
+      sweep.classList.remove('hidden');
+      tip.textContent = '正在扫描附近…';
+      for (let i = 0; i < 5; i++) {
+        radar.appendChild(el('div', { class: 'trace-blip', style: {
+          left: rndInt(18, 82) + '%', top: rndInt(18, 82) + '%',
+          animationDelay: (Math.random() * 1.3).toFixed(2) + 's'
+        } }));
+      }
+      if (timerId) clearTimeout(timerId);
+      timerId = setTimeout(() => {
+        sweep.classList.add('hidden');
+        reveal();
+      }, SCOUT_MS);
+    }
+    run();
+
+    sheet({ title: '踪迹', node: el('div', { class: 'trace-wrap' }, [
+      radar, tip,
+      el('button', { class: 'btn sm primary', onclick: run }, ['再测一次'])
+    ]) });
+  }
+
   /* ---------------- 「＋」功能面板 ---------------- */
   function openPlusPanel() {
     const items = [
@@ -1676,6 +1744,7 @@ export default async function pageChat(view) {
       { label: '红包',   icon: 'IC-CHT-016', onSelect: sendPacket },
       { label: '骰子',   icon: 'IC-DIV-004', onSelect: rollDice },
       { label: '决策币', icon: 'IC-MIO-048', onSelect: rollCoin },
+      { label: '踪迹',   icon: 'IC-MIO-049', onSelect: openTraceRadar },
       { label: '通话',   icon: 'IC-CHT-012', onSelect: openCallMenu },
       { label: '一起听', icon: 'IC-MIO-031', onSelect: () => go('/music') },
       { label: '语音',   icon: 'IC-CHT-003', onSelect: sendVoice },

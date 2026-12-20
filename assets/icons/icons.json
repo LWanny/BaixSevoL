@@ -1051,6 +1051,16 @@
       "file": "assets/icons/misc/IC-MIO-048.svg",
       "replaced": false,
       "replacement": null
+    },
+    {
+      "id": "IC-MIO-049",
+      "name": "踪迹雷达",
+      "desc": "检测对方是否在附近",
+      "category": "MIO",
+      "categoryName": "通用",
+      "file": "assets/icons/misc/IC-MIO-049.svg",
+      "replaced": false,
+      "replacement": null
     }
   ]
 }
