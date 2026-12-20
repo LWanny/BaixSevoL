@@ -2317,7 +2317,8 @@ export default async function pageChat(view) {
     await sched.addMessage({ role: 'sys', type: 'sys', text: formatPat(fillNickPat(sel || '"u" 拍了拍 "t"')) });
   }
   async function patMe() {
-    await sched.addMessage({ role: 'sys', type: 'sys', text: formatPat('你拍了拍自己') });
+    /* 拍自己：同款格式，自己显示「我」 */
+    await sched.addMessage({ role: 'sys', type: 'sys', text: formatPat(fillNickPat('"u" 悄悄戳了戳自己')) });
   }
 
   /* ---------------- 拍一拍面板 ----------------
