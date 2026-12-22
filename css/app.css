@@ -2582,7 +2582,7 @@ button.mc-import-line.as-btn:active{background:var(--accent-soft);color:var(--ac
 }
 
 /* ---------- 聊天昵称（TA 给我换的昵称） ---------- */
-.msg .nm.me{color:rgba(255,255,255,.78);text-align:right}
+.msg .nm.me{color:var(--txt-dim);text-align:right}
 
 /* ---------- 涂鸦图案库（角色页 · TA 的图案库） ---------- */
 .gf-lib-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px;max-height:56vh;overflow-y:auto}
