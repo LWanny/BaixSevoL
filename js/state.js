@@ -227,7 +227,7 @@ export const DEFAULT_SETTINGS = {
 };
 
 export const DEFAULT_SKIN = {
-  globalBgColor: '#ffffff',
+  globalBgColor: '#f4f6f8',
   globalBgImageId: null,
   chatWallpaperId: null,
   bubbleMe: '#ffffff',            // 默认白色圆角消息框（干净简约风）
