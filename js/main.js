@@ -15,6 +15,7 @@ import pageHome from './pages/home.js';
 import pageChat, { pageChatDetail } from './pages/chat.js';
 import pageListen from './pages/listen.js';
 import pageMailbox from './pages/mailbox.js';
+import pageMsgbox from './pages/msgbox.js';
 import pageCards from './pages/cards.js';
 import pageRole from './pages/role.js';
 import pageRoleBasic from './pages/roleBasic.js';
@@ -84,6 +85,7 @@ async function boot() {
     '/chat-detail': pageChatDetail,
     '/listen': pageListen,
     '/mailbox': pageMailbox,
+    '/msgbox': pageMsgbox,
     '/cards': pageCards,
     '/role': pageRole,
     '/moments': pageMoments,
@@ -143,7 +145,18 @@ async function boot() {
   startGraffitiAI();
   startProactive();       // 20 秒一跳：主动消息 / TA 提问 / 备忘录到点弹窗等都挂在这里（各自有开关）
   initKeepalive();        // 后台保活开启时恢复循环音频（被自动播放策略拦下时等用户手势兜底）
+  initVisitTracker();     // 记录「我不在线」的起始时刻（留言箱统计用）
   maybeNotice();
+}
+
+/** 离开/切后台时记录时间戳，留言箱据此显示「你不在的 X 时间里 TA 留了 N 条」 */
+function initVisitTracker() {
+  import('./store.js').then(({ kvSet }) => {
+    const mark = () => { if (document.hidden) kvSet('lastVisitTs', Date.now()).catch(() => {}); };
+    document.addEventListener('visibilitychange', mark);
+    window.addEventListener('pagehide', mark);
+    window.addEventListener('beforeunload', mark);
+  }).catch(() => {});
 }
 
 /** 首次进入的开屏声明（可在「我的 → 关于」里重新查看） */

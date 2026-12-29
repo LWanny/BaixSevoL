@@ -35,9 +35,18 @@ export function cancelPending() {
 }
 
 /* ---------- 写库与广播 ---------- */
+/** 我是否「不在」：页面切后台，或不在聊天页且正处于免打扰时段——此时 TA 的话写进留言箱 */
+function isAwayNow() {
+  if (document.hidden) return true;
+  const inChat = /^#\/chat(\/|\?|$)/.test(location.hash) && !location.hash.includes('detail');
+  return !inChat && isMutedNow();
+}
+
 /** 写一条消息并广播 */
 export async function addMessage(msg) {
   const m = Object.assign({ id: uid(), ts: Date.now(), read: false, state: 'sent' }, msg);
+  /* 留言箱：免打扰时段 / 夜间免打扰 / 我没上线（页面在后台）时，TA 的话进留言箱，不弹通知 */
+  if (m.role === 'ta' && !m.box && isAwayNow()) m.box = 1;
   await put('messages', m);
   emit('message', m);
   // 他说不定会悄悄收下这句话；成功与否都不打扰聊天
@@ -46,7 +55,7 @@ export async function addMessage(msg) {
     maybeMemoChatRemind().catch(() => {});
     if (m.type === 'text') maybePickInspiration({ text: m.text, source: 'chat', sourceId: m.id }).catch(() => {});
   }
-  if (m.role === 'ta' || m.role === 'sys') {
+  if ((m.role === 'ta' || m.role === 'sys') && !m.box) {
     /* 消息免打扰：chatMute 全时段静音；nightMute 只在夜间时段静音（默认 23:00–08:00，支持跨午夜） */
     if (!isMutedNow()) await notify(state.role.name || 'TA', m.text || '[图片]', 'zika-' + m.id);
   }

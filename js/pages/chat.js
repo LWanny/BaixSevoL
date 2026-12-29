@@ -287,7 +287,7 @@ export default async function pageChat(view) {
 
   /* 通牌的出牌/回牌和聊天共用 messages 表，但那类消息没有文字、也不属于对话，
      不过滤的话会渲染成空白气泡（在「通牌」页里看它们） */
-  let messages = (await all('messages')).filter((m) => m.type !== 'tong').sort((a, b) => a.ts - b.ts);
+  let messages = (await all('messages')).filter((m) => m.type !== 'tong' && !m.box).sort((a, b) => a.ts - b.ts);
   const byId = new Map(messages.map((m) => [m.id, m]));
 
   /* ---------------- 气泡操作（单击浮层 / 多选 / 截屏 / 收藏） ---------------- */
@@ -1255,7 +1255,7 @@ export default async function pageChat(view) {
   }
 
   /* ---------------- 事件订阅 ---------------- */
-  const onMsg = (e) => appendMessage(e.detail);
+  const onMsg = (e) => { if (!e.detail.box) appendMessage(e.detail); };   // 留言箱消息不进聊天流
   const onUpd = (e) => updateNode(e.detail);
   const onTyping = (e) => {
     const d = e.detail;
@@ -1867,6 +1867,7 @@ export default async function pageChat(view) {
       { label: '决策币', icon: 'IC-MIO-048', onSelect: rollCoin },
       { label: '踪迹',   icon: 'IC-MIO-049', onSelect: openTraceRadar },
       { label: '位置',   icon: 'IC-MIO-050', onSelect: openLocationSheet },
+      { label: '留言箱', icon: 'IC-CHT-004', onSelect: () => go('/msgbox') },
       { label: '通话',   icon: 'IC-CHT-012', onSelect: openCallMenu },
       { label: '一起听', icon: 'IC-MIO-031', onSelect: () => go('/music') },
       { label: '语音',   icon: 'IC-CHT-003', onSelect: sendVoice },
@@ -2883,7 +2884,7 @@ export default async function pageChat(view) {
       const add = incoming.filter((m) => m && m.id && !existIds.has(m.id));
       await bulkPut('messages', add);
 
-      messages = (await all('messages')).filter((m) => m.type !== 'tong').sort((a, b) => a.ts - b.ts);
+      messages = (await all('messages')).filter((m) => m.type !== 'tong' && !m.box).sort((a, b) => a.ts - b.ts);
       byId.clear();
       messages.forEach((m) => byId.set(m.id, m));
       rerenderAll();

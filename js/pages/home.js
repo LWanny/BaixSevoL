@@ -68,7 +68,7 @@ export default async function pageHome(view) {
   const [messages, cards] = await Promise.all([all('messages'), all('cards')]);
   /* 通牌出牌没有文字、聊天页不显示也不标已读，混进未读数小红点就永远清不掉；
      「最后一条」预览同理，不该被一条牌记录占住 */
-  const chatMsgs = messages.filter((m) => m.type !== 'tong');
+  const chatMsgs = messages.filter((m) => m.type !== 'tong' && !m.box);   // 留言箱消息不进聊天未读
   const unread = chatMsgs.filter((m) => m.role === 'ta' && !m.read).length;
   setUnread(unread);
 
