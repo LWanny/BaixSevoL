@@ -401,76 +401,139 @@ async function onDragEnd(e) {
 /* ---------------- 导入 / 导出 ---------------- */
 function importMenu() {
   actionSheet('导入字卡', [
-    { label: '从纯文本导入', icon: 'IC-CRD-003', sub: '一行一张卡；#开头为分组名', onSelect: importText },
-    { label: '从 JSON 导入', icon: 'IC-CRD-003', sub: '支持 [{"content":"…","group":"…"}]', onSelect: importJSON },
+    { label: '从文件导入', icon: 'IC-CRD-003', sub: 'json / txt · 自动识别内容与分组', onSelect: importFile },
     { label: '导出为 JSON', icon: 'IC-CRD-004', sub: '导出全部字卡与分组', onSelect: exportJSON }
   ]);
 }
 
-async function importText() {
-  const file = await openFile({ accept: '.txt,text/plain' });
-  if (!file) return;
-  const txt = await readText(file);
-  const lines = txt.split(/\r?\n/);
-  let curGroupName = '导入';
-  const byGroup = new Map();
-  let added = 0, skipped = 0;
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line) continue;
-    if (line.startsWith('#')) { curGroupName = line.replace(/^#+/, '').trim() || '导入'; continue; }
-    if (!byGroup.has(curGroupName)) byGroup.set(curGroupName, []);
-    byGroup.get(curGroupName).push(line);
-    added++;
-  }
-  const existing = new Set(cards.map((c) => c.content));
-  const newGroups = [], newCards = [];
-  let order = groups.length;
-  for (const [gname, list] of byGroup) {
-    let g = groups.find((x) => x.name === gname);
-    if (!g) { g = { id: uid(), name: gname, order: order++, enabled: true, createdAt: Date.now() }; newGroups.push(g); }
-    list.forEach((content, i) => {
-      if (existing.has(content)) { skipped++; return; }
-      existing.add(content);
-      newCards.push({ id: uid(), groupId: g.id, content, enabled: true, count: 0, weight: 1, kind: 'text', order: i, createdAt: Date.now() });
-    });
-  }
-  if (newGroups.length) await bulkPut('groups', newGroups);
-  if (newCards.length) await bulkPut('cards', newCards);
-  await reload();
-  render(document.getElementById('view'));
-  alertBox({ title: '导入完成', text: `新增 ${newCards.length} 张字卡${skipped ? `，跳过重复 ${skipped} 张` : ''}。` });
+/* ---------------- 文件导入：json / txt ----------------
+   TXT：一行一张卡；#组名 / 【组名】 / [组名] 开头的行为分组标题，没写分组的进「未分组」。
+   JSON：字符串数组、[{content,group}]、{"cards":[…]}、{"groups":[{name,cards:[…]}]}、
+         {"组名":["…"]} 都认；没有分组信息的进「未分组」。
+   解析成功后弹选择窗：添加（保留现有追加）或覆盖（清空现有全部字卡后写入）。 */
+const UNGROUPED = '未分组';
+
+function pushCard(byGroup, gname, content) {
+  const t = String(content || '').trim();
+  if (!t) return;
+  if (!byGroup.has(gname)) byGroup.set(gname, []);
+  byGroup.get(gname).push(t);
 }
 
-async function importJSON() {
-  const file = await openFile({ accept: '.json,application/json' });
-  if (!file) return;
-  let data;
-  try { data = JSON.parse(await readText(file)); } catch { return alertBox({ title: '导入失败', text: 'JSON 格式不正确，请检查文件内容。' }); }
-  const arr = Array.isArray(data) ? data : (Array.isArray(data.cards) ? data.cards : null);
-  if (!arr) return alertBox({ title: '导入失败', text: '未找到 cards 数组。支持 [{"content":"…","group":"…"}] 或 {"cards":[…]}。' });
+function parseTxt(txt) {
+  const byGroup = new Map();
+  let cur = UNGROUPED;
+  for (const raw of String(txt).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^#/.test(line)) { cur = line.replace(/^#+/, '').trim() || UNGROUPED; continue; }
+    const bm = line.match(/^【(.+?)】\s*$/) || line.match(/^\[(.+?)\]\s*$/);
+    if (bm) { cur = bm[1].trim() || UNGROUPED; continue; }
+    pushCard(byGroup, cur, line);
+  }
+  return byGroup;
+}
 
+function parseJsonData(data) {
+  const byGroup = new Map();
+  if (Array.isArray(data)) {
+    for (const it of data) {
+      if (typeof it === 'string') pushCard(byGroup, UNGROUPED, it);
+      else if (it && typeof it === 'object') pushCard(byGroup, String(it.group || it.groupName || UNGROUPED), it.content ?? it.text ?? '');
+    }
+    return byGroup;
+  }
+  if (!data || typeof data !== 'object') return byGroup;
+  const arr = Array.isArray(data.cards) ? data.cards : Array.isArray(data.items) ? data.items : null;
+  if (arr) {
+    for (const it of arr) {
+      if (typeof it === 'string') pushCard(byGroup, UNGROUPED, it);
+      else if (it && typeof it === 'object') pushCard(byGroup, String(it.group || it.groupName || UNGROUPED), it.content ?? it.text ?? '');
+    }
+    return byGroup;
+  }
+  if (Array.isArray(data.groups)) {
+    for (const g of data.groups) {
+      const name = String(g?.name || g?.group || UNGROUPED);
+      const list = g?.cards || g?.items || g?.list || g?.contents || [];
+      for (const it of list) pushCard(byGroup, name, typeof it === 'string' ? it : it?.content ?? it?.text ?? '');
+    }
+    return byGroup;
+  }
+  /* {组名:[…]}：key 当组名；value 为字符串时按多行拆 */
+  for (const [k, v] of Object.entries(data)) {
+    const name = String(k || UNGROUPED);
+    if (Array.isArray(v)) for (const it of v) pushCard(byGroup, name, typeof it === 'string' ? it : it?.content ?? it?.text ?? '');
+    else if (typeof v === 'string') v.split(/\r?\n/).forEach((line) => { const t = line.trim(); if (t && !t.startsWith('#')) pushCard(byGroup, name, t); });
+  }
+  return byGroup;
+}
+
+async function importFile() {
+  const file = await openFile({ accept: '.json,.txt,application/json,text/plain' });
+  if (!file) return;
+  const name = (file.name || '').toLowerCase();
+  let text = '';
+  try { text = await readText(file); } catch { return alertBox({ title: '导入失败', text: '读不出文件内容。' }); }
+  let byGroup = new Map();
+  try {
+    if (name.endsWith('.txt')) byGroup = parseTxt(text);
+    else if (name.endsWith('.json')) byGroup = parseJsonData(JSON.parse(text));
+    else { try { byGroup = parseJsonData(JSON.parse(text)); } catch { byGroup = parseTxt(text); } }
+  } catch { return alertBox({ title: '导入失败', text: 'JSON 格式不正确，请检查文件内容。' }); }
+  const total = [...byGroup.values()].reduce((s, l) => s + l.length, 0);
+  if (!total) return alertBox({ title: '导入失败', text: '没有解析到字卡。TXT：一行一张卡，「#组名」或「【组名】」开头的行为分组标题。' });
+  chooseImportMode(byGroup);
+}
+
+/* 解析成功后的选择弹窗：添加（在原字卡基础上新增）或覆盖（替换原字卡内容） */
+function chooseImportMode(byGroup) {
+  const total = [...byGroup.values()].reduce((s, l) => s + l.length, 0);
+  const preview = el('div', { class: 'loc-fps', style: { marginTop: '10px', maxHeight: '180px', overflowY: 'auto' } });
+  [...byGroup.entries()].forEach(([g, list]) => {
+    preview.appendChild(el('div', { class: 'loc-fp' }, [
+      el('div', { style: { flex: '1', minWidth: '0' } }, [
+        el('div', { class: 'loc-fp-n', text: g }),
+        el('div', { class: 'loc-fp-a', text: `${list.length} 张 · ${list.slice(0, 3).join(' / ').slice(0, 48)}` })
+      ])
+    ]));
+  });
+  const node = el('div', {}, [
+    el('div', { class: 'small', text: `解析成功：${total} 张字卡 · ${byGroup.size} 个分组（没有分组的放进「${UNGROUPED}」）` }),
+    preview,
+    el('div', { class: 'row', style: { gap: '8px', marginTop: '14px' } }, [
+      el('button', { class: 'btn primary', style: { flex: '1' }, onclick: () => { ctl.close(); applyImport(byGroup, 'add'); } }, ['添加（保留现有）']),
+      el('button', { class: 'btn', style: { flex: '1' }, onclick: () => { ctl.close(); applyImport(byGroup, 'replace'); } }, ['覆盖现有'])
+    ]),
+    el('div', { class: 'muted tiny', style: { marginTop: '9px' }, text: '添加 = 在原本字卡的基础上新增（重复的跳过）；覆盖 = 清空现有全部字卡与分组（含语音字卡），用导入内容替换。' })
+  ]);
+  const ctl = sheet({ title: '选择导入方式', node });
+  void ctl;
+}
+
+async function applyImport(byGroup, mode) {
   const newGroups = [], newCards = [];
-  let order = groups.length, skipped = 0;
-  const existing = new Set(cards.map((c) => c.content));
-  for (const item of arr) {
-    const content = String(item.content ?? item.text ?? '').trim();
-    if (!content) { skipped++; continue; }
-    if (existing.has(content)) { skipped++; continue; }
-    existing.add(content);
-    const gname = String(item.group || item.groupName || '导入');
-    let g = groups.find((x) => x.name === gname) || newGroups.find((x) => x.name === gname);
+  const existing = mode === 'add' ? new Set(cards.map((c) => c.content)) : new Set();
+  let skipped = 0;
+  let order = mode === 'add' ? groups.length : 0;
+  for (const [gname, list] of byGroup) {
+    let g = mode === 'add' ? (groups.find((x) => x.name === gname) || newGroups.find((x) => x.name === gname)) : null;
     if (!g) { g = { id: uid(), name: gname, order: order++, enabled: true, createdAt: Date.now() }; newGroups.push(g); }
-    newCards.push({
-      id: uid(), groupId: g.id, content, enabled: true, count: 0,
-      weight: Number(item.weight) || 1, kind: 'text', order: newCards.length, createdAt: Date.now()
-    });
+    for (const content of list) {
+      if (existing.has(content)) { skipped++; continue; }
+      existing.add(content);
+      newCards.push({ id: uid(), groupId: g.id, content, enabled: true, count: 0, weight: 1, kind: 'text', order: newCards.length, createdAt: Date.now() });
+    }
+  }
+  if (mode === 'replace') {
+    for (const c of await all('cards')) await del('cards', c.id);
+    for (const g of await all('groups')) await del('groups', g.id);
   }
   if (newGroups.length) await bulkPut('groups', newGroups);
   if (newCards.length) await bulkPut('cards', newCards);
   await reload();
   render(document.getElementById('view'));
-  alertBox({ title: '导入完成', text: `新增 ${newCards.length} 张字卡${skipped ? `，跳过 ${skipped} 条` : ''}。` });
+  alertBox({ title: mode === 'add' ? '导入完成' : '覆盖完成', text: `${mode === 'add' ? '新增' : '导入'} ${newCards.length} 张字卡${skipped ? `，跳过重复 ${skipped} 条` : ''}，${byGroup.size} 个分组。` });
 }
 
 async function exportJSON() {
