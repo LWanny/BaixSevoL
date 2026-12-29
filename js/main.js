@@ -12,7 +12,7 @@ import { startProactive } from './scheduler.js';
 import { toast } from './ui.js';
 
 import pageHome from './pages/home.js';
-import pageChat from './pages/chat.js';
+import pageChat, { pageChatDetail } from './pages/chat.js';
 import pageListen from './pages/listen.js';
 import pageMailbox from './pages/mailbox.js';
 import pageCards from './pages/cards.js';
@@ -81,6 +81,7 @@ async function boot() {
   register({
     '/': pageHome,
     '/chat': pageChat,
+    '/chat-detail': pageChatDetail,
     '/listen': pageListen,
     '/mailbox': pageMailbox,
     '/cards': pageCards,

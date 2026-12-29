@@ -47,7 +47,8 @@ export async function addMessage(msg) {
     if (m.type === 'text') maybePickInspiration({ text: m.text, source: 'chat', sourceId: m.id }).catch(() => {});
   }
   if (m.role === 'ta' || m.role === 'sys') {
-    await notify(state.role.name || 'TA', m.text || '[图片]', 'zika-' + m.id);
+    /* 消息免打扰（聊天详情页可开）：不弹系统通知，聊天界面照常显示 */
+    if (!state.role.chatMute) await notify(state.role.name || 'TA', m.text || '[图片]', 'zika-' + m.id);
   }
   return m;
 }

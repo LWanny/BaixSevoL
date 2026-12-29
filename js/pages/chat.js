@@ -3,10 +3,10 @@
 
 import { el, uid, compressImage, openFile, fmtDay, readBuf, chance, rndInt, downloadBlob } from '../util.js';
 import { iconImg } from '../icons.js';
-import { setUnread } from '../shell.js';
+import { normalPage, setUnread } from '../shell.js';
 import { go } from '../router.js';
 import { state, roleAvatarSrc, pickRoleStatus, roleStatusMeta, applySkin, saveSkin, saveRole } from '../state.js';
-import { all, put, get, bulkPut, kvGet, kvSet } from '../store.js';
+import { all, put, get, clear, bulkPut, kvGet, kvSet } from '../store.js';
 import { mediaURL, saveMedia, audioEl, probeDuration, delMedia } from '../media.js';
 import { sheet, actionSheet, confirmBox, toast, alertBox } from '../ui.js';
 import { openCallMenu, callHistory } from '../call.js';
@@ -262,7 +262,7 @@ export default async function pageChat(view) {
   statusTimer = setTimeout(rollStatus, 120000 + Math.random() * 120000);
   cleanups.push(() => clearTimeout(statusTimer));
   topbar.appendChild(el('button', { class: 'tb-btn', title: '角色设置', onclick: () => go('/role') }, [iconImg('IC-MIO-014')]));
-  topbar.appendChild(el('button', { class: 'tb-btn', title: '更多', onclick: () => moreMenu() }, [iconImg('IC-CHT-007')]));
+  topbar.appendChild(el('button', { class: 'tb-btn', title: '聊天详情', onclick: () => go('/chat-detail') }, [iconImg('IC-CHT-007')]));
 
   /* ---------------- 消息区 ---------------- */
   const scroll = el('div', { class: 'chat-scroll', id: 'chat-scroll' });
@@ -1305,6 +1305,16 @@ export default async function pageChat(view) {
   }
 
   rerenderAll();
+
+  /* 从聊天详情页带回来的动作：定位到指定消息 / 打开更多功能菜单 */
+  if (window.__zkJumpTo) {
+    const jid = window.__zkJumpTo; window.__zkJumpTo = null;
+    setTimeout(() => { try { jumpToMessage(jid); } catch { /* ignore */ } }, 500);
+  }
+  if (window.__zkOpenMore) {
+    window.__zkOpenMore = null;
+    setTimeout(() => { try { moreMenu(); } catch { /* ignore */ } }, 350);
+  }
 
   /* ---------------- 输入栏 ----------------
      最右侧按钮：没有输入时是「＋」，点开功能面板；有输入时变成「发送」。 */
@@ -2954,4 +2964,168 @@ export default async function pageChat(view) {
 function cleanup() {
   cleanups.forEach((f) => { try { f(); } catch { /* ignore */ } });
   cleanups = [];
+}
+
+/* ================= 聊天详情页（右上角三个点进入） =================
+   梦角头像（点击进资料页）/ 查找聊天内容（日期·文字）/ 消息免打扰 /
+   设置聊天背景 / 更多功能（原三点菜单）/ 清空聊天记录 */
+export async function pageChatDetail(view) {
+  const av = await roleAvatarSrc();
+  normalPage('chat-detail', { back: true, title: '聊天详情' });
+  const wrap = el('div', { class: 'page' });
+
+  /* 头像 + 备注：点击进入联系人的资料页 */
+  wrap.appendChild(el('div', { class: 'card', style: { textAlign: 'center', cursor: 'pointer', padding: '18px 14px 14px' }, onclick: () => go('/role') }, [
+    el('div', { style: { width: '76px', height: '76px', borderRadius: '50%', overflow: 'hidden', margin: '0 auto 9px', background: '#eef2f6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '24px', color: '#8b95a3', boxShadow: '0 2px 10px rgba(31,41,55,.10)' } }, [
+      av ? el('img', { src: av, style: { width: '100%', height: '100%', objectFit: 'cover', display: 'block' } }) : document.createTextNode((state.role.name || 'TA').slice(0, 1))
+    ]),
+    el('div', { style: { fontWeight: '600', fontSize: '16px' }, text: state.role.name || 'TA' }),
+    el('div', { class: 'tiny muted', style: { marginTop: '4px' }, text: '联系人 · 点击进入资料页' })
+  ]));
+
+  /* 功能行 */
+  const list = el('div', { class: 'card flush' }, [
+    row('查找聊天内容', '按日期跳转，或搜索文字定位', openChatSearch),
+    switchRow('消息免打扰', state.role.chatMute, toggleMute),
+    row('设置当前聊天背景', '上传一张图片作为聊天壁纸', pickWallpaper),
+    row('恢复默认背景', null, resetWallpaper),
+    row('更多功能', '聊天装扮 · 截图发朋友圈 · 导出导入记录…', openMore),
+    row('清空聊天记录', '删除本会话全部消息，无法恢复', clearMessages, true)
+  ]);
+  wrap.appendChild(list);
+
+  /* 行间说明 */
+  wrap.appendChild(el('div', { class: 'hint', style: { margin: '10px 4px' }, text: '免打扰关闭时，TA 的新消息才会弹系统通知；开启后聊天界面照常显示，只是不再打扰你。' }));
+
+  view.appendChild(wrap);
+
+  function row(title, sub, onclick, danger = false) {
+    return el('div', { class: 'list-item', style: danger ? { color: '#d94848' } : {}, onclick }, [
+      el('div', { class: 'li-main' }, [
+        el('div', { class: 'li-title', text: title }),
+        sub ? el('div', { class: 'li-sub', text: sub }) : null
+      ]),
+      iconImg('IC-MIO-004', 'chev')
+    ]);
+  }
+
+  function switchRow(title, on, onToggle) {
+    const sw = el('button', { class: 'sw' + (on ? ' on' : '') });
+    sw.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      sw.classList.toggle('on');
+      await onToggle(sw.classList.contains('on'));
+    });
+    return el('div', { class: 'list-item', style: { cursor: 'default' } }, [
+      el('div', { class: 'li-main' }, [
+        el('div', { class: 'li-title', text: title }),
+        el('div', { class: 'li-sub', text: '默认关闭；开启后不弹系统通知' })
+      ]),
+      sw
+    ]);
+  }
+
+  async function toggleMute(on) {
+    state.role.chatMute = !!on;
+    await saveRole();
+    toast(on ? '已开启免打扰' : '已关闭免打扰');
+  }
+
+  /* ---------------- 查找聊天内容：按日期 / 搜索文字 ---------------- */
+  function openChatSearch() {
+    const kw = el('input', { class: 'input', placeholder: '搜索聊天文字…' });
+    const dateIn = el('input', { class: 'input', type: 'date' });
+    const results = el('div', { style: { maxHeight: '44vh', overflowY: 'auto', marginTop: '10px' } });
+    let ctl = null;
+
+    const jump = (m) => {
+      window.__zkJumpTo = m.id;
+      if (ctl) ctl.close();
+      history.back();
+    };
+
+    const jumpRow = (m) => el('div', { class: 'list-item', onclick: () => jump(m) }, [
+      el('div', { class: 'li-main' }, [
+        el('div', { class: 'li-title', text: `${m.role === 'me' ? '我' : (state.role.name || 'TA')} · ${fmtDay(m.ts)}` }),
+        el('div', { class: 'li-sub', text: (String(m.text || m.preview || '').slice(0, 60)) || '（无文字内容）' })
+      ]),
+      iconImg('IC-MIO-004', 'chev')
+    ]);
+
+    async function paint() {
+      results.innerHTML = '';
+      const list = (await all('messages'))
+        .filter((m) => !m.deleted && m.state !== 'recalled' && m.type !== 'tong')
+        .sort((a, b) => a.ts - b.ts);
+      if (dateIn.value) {
+        const day = new Date(dateIn.value + 'T00:00:00');
+        const first = list.find((m) => m.ts >= day.getTime() && m.ts < day.getTime() + 86400000);
+        if (first) results.appendChild(jumpRow(first));
+        else results.appendChild(el('div', { class: 'muted tiny', style: { padding: '10px 4px' }, text: `${dateIn.value} 这一天没有消息` }));
+      }
+      const q = kw.value.trim();
+      if (q) {
+        const hits = list.filter((m) => String(m.text || '').includes(q)).slice(-60).reverse();
+        if (!hits.length) results.appendChild(el('div', { class: 'muted tiny', style: { padding: '10px 4px' }, text: '没有找到包含这段话的消息' }));
+        hits.forEach((m) => results.appendChild(jumpRow(m)));
+      }
+    }
+
+    kw.addEventListener('input', paint);
+    dateIn.addEventListener('change', paint);
+    paint();
+    ctl = sheet({ title: '查找聊天内容', node: el('div', {}, [
+      kw,
+      el('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, [
+        el('span', { class: 'small muted', style: { flexShrink: '0' }, text: '按日期：' }),
+        dateIn
+      ]),
+      results
+    ]) });
+    void ctl;
+  }
+
+  /* ---------------- 聊天背景 ---------------- */
+  async function pickWallpaper() {
+    const f = await openFile({ accept: 'image/*' });
+    if (!f) return;
+    const { blob, w, h } = await compressImage(f, 1080, 0.86);
+    const s = state.skin;
+    const old = s.chatWallpaperId;
+    s.chatWallpaperId = await saveMedia(blob, { type: 'image', w, h, source: 'wallpaper', name: '聊天背景' });
+    await saveSkin();
+    if (old && old !== s.chatWallpaperId) delMedia(old);
+    toast('聊天背景已换上');
+  }
+
+  async function resetWallpaper() {
+    const s = state.skin;
+    if (!s.chatWallpaperId) { toast('当前就是默认背景'); return; }
+    const old = s.chatWallpaperId;
+    s.chatWallpaperId = null;
+    await saveSkin();
+    delMedia(old);
+    toast('已恢复默认背景');
+  }
+
+  /* ---------------- 更多功能（原三点菜单） ---------------- */
+  function openMore() {
+    window.__zkOpenMore = true;
+    history.back();
+  }
+
+  /* ---------------- 清空聊天记录 ---------------- */
+  async function clearMessages() {
+    const n = (await all('messages')).length;
+    const yes = await confirmBox({
+      title: '清空聊天记录',
+      text: `将删除全部 ${n} 条聊天消息，无法恢复。朋友圈、字卡库等其它数据不受影响。`,
+      okText: '清空', danger: true
+    });
+    if (!yes) return;
+    await clear('messages');
+    setUnread(0);
+    toast('聊天记录已清空');
+    setTimeout(() => location.reload(), 800);
+  }
 }
