@@ -47,10 +47,23 @@ export async function addMessage(msg) {
     if (m.type === 'text') maybePickInspiration({ text: m.text, source: 'chat', sourceId: m.id }).catch(() => {});
   }
   if (m.role === 'ta' || m.role === 'sys') {
-    /* 消息免打扰（聊天详情页可开）：不弹系统通知，聊天界面照常显示 */
-    if (!state.role.chatMute) await notify(state.role.name || 'TA', m.text || '[图片]', 'zika-' + m.id);
+    /* 消息免打扰：chatMute 全时段静音；nightMute 只在夜间时段静音（默认 23:00–08:00，支持跨午夜） */
+    if (!isMutedNow()) await notify(state.role.name || 'TA', m.text || '[图片]', 'zika-' + m.id);
   }
   return m;
+}
+
+/** 当前是否处于免打扰时段：chatMute 全时段；nightMute 夜间（支持跨午夜，如 23:00–08:00） */
+function isMutedNow() {
+  if (state.role.chatMute) return true;
+  if (!state.role.nightMute) return false;
+  const toMin = (s) => { const [h, m] = String(s || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+  const start = toMin(state.role.nightMuteStart || '23:00');
+  const end = toMin(state.role.nightMuteEnd || '08:00');
+  const d = new Date();
+  const now = d.getHours() * 60 + d.getMinutes();
+  if (start === end) return false;
+  return start < end ? (now >= start && now < end) : (now >= start || now < end);
 }
 
 export async function updateMessage(id, patch) {

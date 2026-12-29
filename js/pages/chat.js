@@ -2984,9 +2984,12 @@ export async function pageChatDetail(view) {
   ]));
 
   /* 功能行 */
+  const nightRow = buildNightTimeRow();
   const list = el('div', { class: 'card flush' }, [
     row('查找聊天内容', '按日期跳转，或搜索文字定位', openChatSearch),
     switchRow('消息免打扰', state.role.chatMute, toggleMute),
+    nightSwitchRow(nightRow),
+    nightRow,
     row('设置当前聊天背景', '上传一张图片作为聊天壁纸', pickWallpaper),
     row('恢复默认背景', null, resetWallpaper),
     row('更多功能', '聊天装扮 · 截图发朋友圈 · 导出导入记录…', openMore),
@@ -3029,6 +3032,51 @@ export async function pageChatDetail(view) {
     state.role.chatMute = !!on;
     await saveRole();
     toast(on ? '已开启免打扰' : '已关闭免打扰');
+  }
+
+  /* 夜间免打扰：开关 + 可调时段（默认 23:00–08:00，支持跨午夜） */
+  function nightSwitchRow(nightRow) {
+    const sw = el('button', { class: 'sw' + (state.role.nightMute ? ' on' : '') });
+    sw.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      sw.classList.toggle('on');
+      state.role.nightMute = sw.classList.contains('on');
+      await saveRole();
+      nightRow.style.display = state.role.nightMute ? 'flex' : 'none';
+      toast(state.role.nightMute ? '夜间免打扰已开启' : '夜间免打扰已关闭');
+    });
+    return el('div', { class: 'list-item', style: { cursor: 'default' } }, [
+      el('div', { class: 'li-main' }, [
+        el('div', { class: 'li-title', text: '夜间免打扰' }),
+        el('div', { class: 'li-sub', text: '默认 23:00–08:00，开启后该时段不弹系统通知' })
+      ]),
+      sw
+    ]);
+  }
+
+  function buildNightTimeRow() {
+    const mk = (key, def) => {
+      const inp = el('input', { class: 'input', type: 'time', value: state.role[key] || def, style: { flex: '1', minWidth: '0', padding: '7px 10px', fontSize: '14px' } });
+      inp.addEventListener('change', async () => {
+        state.role.nightMuteStart = startIn.value || '23:00';
+        state.role.nightMuteEnd = endIn.value || '08:00';
+        await saveRole();
+        toast(`夜间免打扰时段：${state.role.nightMuteStart} – ${state.role.nightMuteEnd}`);
+      });
+      return inp;
+    };
+    const startIn = mk('nightMuteStart', '23:00');
+    const endIn = mk('nightMuteEnd', '08:00');
+    return el('div', { class: 'list-item', style: { cursor: 'default', display: state.role.nightMute ? 'flex' : 'none' } }, [
+      el('div', { class: 'li-main' }, [
+        el('div', { class: 'li-title', text: '免打扰时段' }),
+        el('div', { class: 'row', style: { gap: '8px', marginTop: '7px' } }, [
+          startIn,
+          el('span', { class: 'small muted', style: { flexShrink: '0' }, text: '至' }),
+          endIn
+        ])
+      ])
+    ]);
   }
 
   /* ---------------- 查找聊天内容：按日期 / 搜索文字 ---------------- */
