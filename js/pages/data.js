@@ -258,13 +258,6 @@ async function doExport() {
 }
 
 /* ---------------- 导入 ---------------- */
-function importChoose() {
-  actionSheet('导入方式', [
-    { label: '覆盖导入', sub: '清空现有数据后完整恢复备份', icon: 'IC-MIO-011', danger: true, onSelect: () => doImport('overwrite') },
-    { label: '合并导入', sub: '保留现有数据，同 id 以备份为准', icon: 'IC-MIO-022', onSelect: () => doImport('merge') }
-  ]);
-}
-
 async function doImport(mode) {
   const file = await openFile({ accept: '.zip,application/zip' });
   if (!file) return;
