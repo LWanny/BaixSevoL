@@ -102,6 +102,84 @@ export async function exportCategory(key) {
   return { records, media: mediaRows.length };
 }
 
+/* ---------------- 多选分类合并导出 / 导入（系统管理 · 自选备份） ---------------- */
+
+/** 勾选多个「软件」一起打包：联合扫描引用到的媒体，一个 zip 下载到手机 */
+export async function exportCategories(keys) {
+  const cats = keys.map(findCat);
+  if (!cats.length) throw new Error('没有选择要备份的数据');
+  const stores = {};
+  let records = 0;
+  for (const cat of cats) {
+    for (const s of cat.stores) {
+      stores[s] = await all(s);
+      records += stores[s].length;
+    }
+  }
+  if (!records) throw new Error('选中的分类里还没有记录');
+
+  const mediaRowsAll = await all('media');
+  const known = new Set(mediaRowsAll.map((r) => r.id));
+  const used = new Set();
+  for (const rows of Object.values(stores)) rows.forEach((r) => collectMediaIds(r, known, used));
+  const mediaRows = mediaRowsAll.filter((r) => used.has(r.id));
+
+  const files = [];
+  for (const r of mediaRows) {
+    if (!r.blob) continue;
+    files.push({ name: `media/${r.id}`, data: new Uint8Array(await r.blob.arrayBuffer()) });
+  }
+  const mediaMeta = mediaRows.map((r) => { const { blob, ...meta } = r; void blob; return meta; });
+
+  files.push({
+    name: 'data.json',
+    data: new TextEncoder().encode(JSON.stringify({
+      version: 1, app: '字卡传信', kind: 'partial-multi',
+      categories: keys.map((k) => { const c = CATEGORIES.find((x) => x.key === k); return { key: k, name: c.name, stores: c.stores }; }),
+      exportedAt: Date.now(), stores, media: mediaMeta
+    }))
+  });
+
+  const zip = makeZip(files);
+  downloadBlob(zip, `字卡传信-自选备份-${new Date().toISOString().slice(0, 10)}.zip`);
+  return { records, media: mediaRows.length, names: cats.map((c) => c.name) };
+}
+
+/** 恢复一个自选备份（partial-multi 包）：merge 合并 / overwrite 先清这些分类的表 */
+export async function importCategories(mode = 'merge', fileIn = null) {
+  const file = fileIn || await openFile({ accept: '.zip,application/zip' });
+  if (!file) return null;
+
+  const files = readZip(await readBuf(file));
+  const dataFile = files.find((f) => f.name === 'data.json');
+  if (!dataFile) throw new Error('备份里缺少 data.json，可能不是本站导出的文件');
+
+  const parsed = JSON.parse(new TextDecoder().decode(dataFile.data));
+  if (parsed.kind === 'partial') return importCategory(parsed.category, mode, file);
+  if (parsed.kind !== 'partial-multi') throw new Error('这是整包备份，请用「导入备份」里的整包恢复');
+
+  const data = parsed.stores || {};
+  const cats = parsed.categories || [];
+  const mediaFiles = new Map(files.filter((f) => f.name.startsWith('media/')).map((f) => [f.name.slice(6), f]));
+  const mediaRows = (parsed.media || []).map((meta) => {
+    const f = mediaFiles.get(meta.id);
+    return f ? { ...meta, blob: new Blob([f.data], { type: meta.mime || 'application/octet-stream' }) } : { ...meta };
+  }).filter((r) => r.blob || r.url);
+
+  const plan = { media: mediaRows };
+  const allStores = new Set();
+  cats.forEach((c) => (c.stores || []).forEach((s) => allStores.add(s)));
+  for (const s of allStores) plan[s] = Array.isArray(data[s]) ? data[s] : [];
+
+  if (mode === 'overwrite') {
+    for (const s of allStores) await clear(s);
+  }
+  await bulkWrite(plan);
+
+  const records = [...allStores].reduce((n, s) => n + plan[s].length, 0);
+  return { records, media: mediaRows.length, names: cats.map((c) => c.name) };
+}
+
 /* ---------------- 导入 ---------------- */
 
 export async function importCategory(key, mode = 'merge', fileIn = null) {

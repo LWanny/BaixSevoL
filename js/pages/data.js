@@ -1,5 +1,5 @@
-/* 数据 · 全量导出 / 导入
-   一个 zip 包内含结构化数据（data.json）与全部媒体原文件（media/ 目录），可整包备份与恢复。 */
+/* 数据 · 系统管理
+   自选备份（按软件勾选）/ 全量备份（zip 整包）/ 导入恢复 / 通知 / 后台保活 / 清除数据。 */
 
 import { el, openFile, readBuf, downloadBlob, humanSize } from '../util.js';
 import { iconImg } from '../icons.js';
@@ -7,13 +7,16 @@ import { normalPage } from '../shell.js';
 import { snapshot, clearAll, bulkWrite, storageEstimate, all } from '../store.js';
 import { makeZip, readZip } from '../zip.js';
 import { actionSheet, confirmBox, alertBox, toast, sheet } from '../ui.js';
-import { CATEGORIES, countCategory, exportCategory, importCategory, deleteCategory } from '../partial.js';
+import { CATEGORIES, countCategory, exportCategory, importCategory, deleteCategory, exportCategories, importCategories } from '../partial.js';
+import { keepaliveOn, setKeepalive } from '../keepalive.js';
+import { notifySupported, requestNotifyPermission } from '../notify.js';
+import { state, saveSettings } from '../state.js';
 
 let view = null;
 
 export default async function pageData(v) {
   view = v;
-  normalPage('data', { back: true, title: '数据备份', sub: '整包导出 · 覆盖或合并导入' });
+  normalPage('data', { back: true, title: '系统管理', sub: '备份 · 通知 · 保活 · 清除' });
   await render();
 }
 
@@ -39,23 +42,46 @@ async function render() {
     el('div', { class: 'hint', text: '全部数据只存在这台设备的浏览器里，不会上传到任何服务器。' })
   ])));
 
-  /* 导出 */
-  wrap.appendChild(section('导出备份', el('div', { class: 'card' }, [
+  /* 备份：按软件勾选 */
+  wrap.appendChild(section('备份（自选数据）', el('div', { class: 'card' }, [
+    el('div', { class: 'row', style: { gap: '9px', marginBottom: '10px' } }, [
+      iconImg('IC-MIO-012'),
+      el('div', { class: 'small muted', text: '勾选要备份的软件（聊天记录、朋友圈、字卡库…），打包成一个 zip 保存到手机文件里。' })
+    ]),
+    el('button', { class: 'btn block', onclick: openBackupPicker }, [iconImg('IC-MIO-012'), '选择要备份的数据…'])
+  ])));
+
+  /* 全量备份 */
+  wrap.appendChild(section('全量备份', el('div', { class: 'card' }, [
     el('div', { class: 'row', style: { gap: '9px', marginBottom: '10px' } }, [
       iconImg('IC-MIO-009'),
-      el('div', { class: 'small muted', text: '把聊天记录、字卡、朋友圈、占卜、装扮、替换的图标以及全部图片语音，打包成一个 zip 文件下载到本地。' })
+      el('div', { class: 'small muted', text: '一键生成本站所有数据的记录文件（含全部图片语音），保存在你的设备里；之后可用「导入备份」完整恢复。' })
     ]),
-    el('button', { class: 'btn primary block', onclick: doExport }, [iconImg('IC-MIO-009'), '导出为 zip 备份']),
+    el('button', { class: 'btn primary block', onclick: doExport }, [iconImg('IC-MIO-009'), '全量备份（所有数据）']),
     el('div', { class: 'hint', text: '建议定期导出，清除浏览器数据会导致本地内容永久丢失。' })
   ])));
 
-  /* 导入 */
+  /* 导入备份 */
   wrap.appendChild(section('导入备份', el('div', { class: 'card' }, [
     el('div', { class: 'row', style: { gap: '9px', marginBottom: '10px' } }, [
       iconImg('IC-MIO-010'),
-      el('div', { class: 'small muted', text: '选择之前导出的 zip 备份恢复数据。导入前建议先导出一次当前数据作为保险。' })
+      el('div', { class: 'small muted', text: '选择之前导出的备份文件恢复数据。导入前建议先备份一次当前数据作为保险。' })
     ]),
-    el('button', { class: 'btn block', onclick: importChoose }, [iconImg('IC-MIO-010'), '从 zip 备份导入'])
+    el('button', { class: 'btn block', onclick: importChoose }, [iconImg('IC-MIO-010'), '导入备份（恢复数据）'])
+  ])));
+
+  /* 通知 */
+  const s = state.settings;
+  wrap.appendChild(section('通知', el('div', { class: 'card' }, [
+    switchRow('IC-MIO-012', '系统通知', notifySupported() ? '离开本站后也提醒新消息（需要通知权限）' : '当前浏览器不支持系统通知',
+      s.notifyEnabled, toggleNotify, !notifySupported())
+  ])));
+
+  /* 后台保活 */
+  wrap.appendChild(section('后台保活', el('div', { class: 'card' }, [
+    switchRow('IC-CHT-012', '后台保活', '开启后循环播放一段几乎听不到的声音，减少被系统清理后台',
+      keepaliveOn(), toggleKeepalive),
+    el('div', { class: 'hint', text: '网页拿不到系统级后台权限，这是浏览器里最接近的方式：开启时请再点一下屏幕任意位置（系统要求一次手势启动声音）。iPhone 建议添加到主屏幕后使用。' })
   ])));
 
   /* 分类管理 */
@@ -78,6 +104,121 @@ async function render() {
   ])));
 
   view.appendChild(wrap);
+}
+
+/* ---------------- 备份：按软件勾选 ---------------- */
+function openBackupPicker() {
+  const picked = new Set();
+  const list = el('div', {}, CATEGORIES.map((c) => {
+    const item = el('div', {
+      class: 'list-item',
+      onclick: () => {
+        picked.has(c.key) ? picked.delete(c.key) : picked.add(c.key);
+        tick.textContent = picked.has(c.key) ? '✓' : '';
+        item.style.background = picked.has(c.key) ? 'rgba(79,154,232,.08)' : '';
+      }
+    }, [
+      el('div', { class: 'li-main' }, [
+        el('div', { class: 'li-title', text: c.name }),
+        el('div', { class: 'li-sub', text: c.sub })
+      ]),
+      el('span', { class: 'li-tick', text: '' })
+    ]);
+    const tick = item.querySelector('.li-tick');
+    tick.style.cssText = 'flex-shrink:0;width:22px;text-align:center;color:#3178c6;font-weight:700';
+    return item;
+  }));
+
+  const btn = el('button', { class: 'btn primary block', style: { marginTop: '12px' }, onclick: async () => {
+    if (!picked.size) return toast('先勾选要备份的数据');
+    ctl.close();
+    toast('正在打包，请稍候…');
+    try {
+      const r = await exportCategories([...picked]);
+      toast(`已备份「${r.names.join('、')}」${r.records} 条${r.media ? ` · ${r.media} 个媒体` : ''}`);
+    } catch (err) {
+      alertBox({ title: '备份失败', text: String(err.message || err) });
+    }
+  } }, ['备份选中内容（保存到手机）']);
+
+  const ctl = sheet({ title: '选择要备份的数据', node: el('div', { style: { maxHeight: '52vh', overflowY: 'auto' } }, [list, btn]) });
+  void ctl;
+}
+
+/* ---------------- 导入：整包 / 自选 ---------------- */
+function importChoose() {
+  actionSheet('导入备份', [
+    { label: '全量备份导入', sub: '整包 zip：恢复全部数据（先选覆盖或合并）', icon: 'IC-MIO-009', onSelect: fullImportChoose },
+    { label: '自选备份导入', sub: '恢复勾选备份的那些软件数据', icon: 'IC-MIO-012', onSelect: doPartialImport }
+  ]);
+}
+
+function fullImportChoose() {
+  actionSheet('导入方式', [
+    { label: '覆盖导入', sub: '清空现有数据后完整恢复备份', icon: 'IC-MIO-011', danger: true, onSelect: () => doImport('overwrite') },
+    { label: '合并导入', sub: '保留现有数据，同 id 以备份为准', icon: 'IC-MIO-022', onSelect: () => doImport('merge') }
+  ]);
+}
+
+function doPartialImport() {
+  actionSheet('导入方式', [
+    { label: '合并导入', sub: '保留现有数据，同 id 以备份为准', icon: 'IC-MIO-022', onSelect: () => runPartialImport('merge') },
+    { label: '覆盖导入', sub: '先清空这些分类的记录再恢复', icon: 'IC-MIO-011', danger: true, onSelect: () => runPartialImport('overwrite') }
+  ]);
+}
+
+async function runPartialImport(mode) {
+  if (mode === 'overwrite') {
+    const yes = await confirmBox({
+      title: '覆盖导入',
+      text: '将先清空备份里包含的那些分类的现有记录，再用备份恢复。其它分类不受影响。确定继续吗？',
+      okText: '清空并导入', danger: true
+    });
+    if (!yes) return;
+  }
+  toast('正在读取备份…');
+  try {
+    const r = await importCategories(mode);
+    if (!r) return;
+    alertBox({ title: '导入完成', text: `已恢复「${r.names.join('、')}」${r.records} 条记录${r.media ? `、${r.media} 个媒体文件` : ''}。即将重新载入。` });
+    setTimeout(() => location.reload(), 1200);
+  } catch (err) {
+    alertBox({ title: '导入失败', text: String(err.message || err) });
+  }
+}
+
+/* ---------------- 通知 / 后台保活 ---------------- */
+async function toggleNotify(on) {
+  if (!on) { state.settings.notifyEnabled = false; await saveSettings(); return; }
+  const ok = await requestNotifyPermission();
+  if (!ok) { toast('未获得通知权限，请在浏览器设置里允许'); return; }
+  state.settings.notifyEnabled = true;
+  await saveSettings();
+  toast('已开启系统通知');
+}
+
+async function toggleKeepalive(on) {
+  const ok = setKeepalive(on);
+  if (on && !ok) { toast('没能启动音频，请再试一次'); return; }
+  toast(on ? '后台保活已开启' : '后台保活已关闭');
+}
+
+function switchRow(icon, title, sub, on, onToggle, disabled = false) {
+  const sw = el('button', { class: 'sw' + (on ? ' on' : '') });
+  sw.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (disabled) { toast(sub); return; }
+    sw.classList.toggle('on');
+    await onToggle(sw.classList.contains('on'));
+  });
+  return el('div', { class: 'list-item', style: { cursor: 'default' } }, [
+    iconImg(icon),
+    el('div', { class: 'li-main' }, [
+      el('div', { class: 'li-title', text: title }),
+      sub ? el('div', { class: 'li-sub', text: sub }) : null
+    ]),
+    sw
+  ]);
 }
 
 /* ---------------- 导出 ---------------- */

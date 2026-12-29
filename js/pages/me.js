@@ -72,6 +72,7 @@ async function render() {
     row('IC-MIO-040', '游戏厅', '和 TA 玩点小游戏', () => go('/games')),
     row('IC-DIV-001', '占卜', '塔罗 · 本地随机 · 仅供娱乐', () => go('/divine')),
     row('IC-MIO-015', '图标素材库', '浏览 / 替换全站图标', () => go('/icons')),
+    row('IC-MIO-009', '系统管理', '备份 · 通知 · 后台保活 · 清除数据', () => go('/data')),
     row('IC-MIO-010', '链接批量导入', '表情包 · 音乐 · 图片素材 · 音频', importMenu)
   ])));
 

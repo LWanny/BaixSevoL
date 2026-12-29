@@ -61,6 +61,7 @@ import pagePinyinLib from './pages/pinyinLib.js';
 import pageEmoCards from './pages/emoCards.js';
 import { startNicknameAI } from './nicknameAI.js';
 import { startGraffitiAI } from './graffiti.js';
+import { initKeepalive } from './keepalive.js';
 
 async function boot() {
   try {
@@ -140,6 +141,7 @@ async function boot() {
   startNicknameAI();
   startGraffitiAI();
   startProactive();       // 20 秒一跳：主动消息 / TA 提问 / 备忘录到点弹窗等都挂在这里（各自有开关）
+  initKeepalive();        // 后台保活开启时恢复循环音频（被自动播放策略拦下时等用户手势兜底）
   maybeNotice();
 }
 
