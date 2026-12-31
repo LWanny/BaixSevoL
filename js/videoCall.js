@@ -245,6 +245,13 @@ async function paintVideo() {
     el('video', { autoplay: true, playsinline: true, muted: true }),
     el('div', { class: 'vc-ph' }, [myAv ? el('img', { src: myAv, alt: '' }) : document.createTextNode('我')])
   ]);
+  /* 从小窗展开回来时摄像头流还在跑，直接重新挂到 video 元素上 */
+  if (myStream) {
+    const v = mine.querySelector('video');
+    v.srcObject = myStream;
+    v.play().catch(() => {});
+    mine.querySelector('.vc-ph').style.display = 'none';
+  }
 
   const screen = el('div', { class: 'call-screen vc' }, [
     taStage,
@@ -255,10 +262,66 @@ async function paintVideo() {
     ]),
     el('div', { class: 'vc-btns' }, [
       callBtn('换画面', 'IC-MIO-042', '', async () => { await pickTaPhotos(); if (session) { paintVideo(); startTaRotation(); } }),
+      callBtn('缩小', 'IC-MIO-005', '', () => minimize()),
       callBtn('挂断', 'IC-MIO-032', 'danger', () => endVideo('ended'))
     ])
   ]);
   paintHost(screen);
+}
+
+/* ---------------- 缩小成悬浮小窗（可拖动，点小窗展开回全屏） ---------------- */
+function minimize() {
+  if (!session) return;
+  const photos = taPhotos();
+  const card = el('div', { class: 'vc-mini' });
+
+  /* TA 缩略画面：第一张照片，或头像占位 */
+  if (photos.length) {
+    const img = el('img', { class: 'vc-ta-img on', alt: '' });
+    mediaURL(photos[0]).then((u) => { if (u) img.src = u; });
+    card.appendChild(img);
+  } else {
+    const ph = el('div', { class: 'vc-mini-ph' });
+    roleAvatarSrc().then((av) => {
+      if (av) ph.appendChild(el('img', { src: av, alt: '' }));
+      else ph.textContent = taName().slice(0, 1);
+    });
+    card.appendChild(ph);
+  }
+  card.appendChild(el('div', { class: 'vc-mini-name', text: taName() }));
+  card.appendChild(el('div', { class: 'vc-status', text: fmtSec(session.sec) }));
+  const close = el('button', { class: 'vc-mini-x', onclick: (e) => { e.stopPropagation(); endVideo('ended'); } }, ['×']);
+  card.appendChild(close);
+
+  /* 拖动 + 点击区分：移动超 6px 算拖动，否则点小窗展开 */
+  let drag = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  card.addEventListener('pointerdown', (e) => {
+    if (e.target === close) return;
+    drag = true; moved = false;
+    sx = e.clientX; sy = e.clientY;
+    ox = card.offsetLeft; oy = card.offsetTop;
+    card.setPointerCapture(e.pointerId);
+  });
+  card.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!moved && Math.abs(dx) <= 6 && Math.abs(dy) <= 6) return;
+    moved = true;
+    card.style.left = Math.max(6, Math.min(window.innerWidth - card.offsetWidth - 6, ox + dx)) + 'px';
+    card.style.top = Math.max(6, Math.min(window.innerHeight - card.offsetHeight - 6, oy + dy)) + 'px';
+    card.style.right = 'auto';
+    card.style.bottom = 'auto';
+  });
+  const up = (e) => {
+    if (!drag) return;
+    drag = false;
+    if (card.hasPointerCapture && card.hasPointerCapture(e.pointerId)) card.releasePointerCapture(e.pointerId);
+    if (!moved && session) paintVideo();   // 点击展开回全屏
+  };
+  card.addEventListener('pointerup', up);
+  card.addEventListener('pointercancel', up);
+
+  paintHost(card);
 }
 
 function paintTimer() {
