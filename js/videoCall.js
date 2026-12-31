@@ -183,7 +183,12 @@ function ensureHost() {
   }
   return host;
 }
-function paintHost(node) { ensureHost().innerHTML = ''; ensureHost().appendChild(node); }
+/* 全屏内容盖满；只有小窗时让容器点击穿透，页面照常可操作（发消息等） */
+function paintHost(node) {
+  ensureHost().innerHTML = '';
+  ensureHost().classList.toggle('vc-free', !!(node.classList && node.classList.contains('vc-mini')));
+  ensureHost().appendChild(node);
+}
 function teardown() {
   if (host) { host.remove(); host = null; }
 }
