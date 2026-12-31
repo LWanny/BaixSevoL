@@ -47,6 +47,19 @@ export function openCallMenu() {
   ]);
 }
 
+/** 通话记录行（kind==='video' 显示为视频通话） */
+function callRowNode(r, onclick) {
+  const video = r.kind === 'video';
+  return el('div', { class: 'call-row', onclick }, [
+    el('div', { class: 'call-row-ic' + (r.status === 'missed' ? ' missed' : '') }, [iconImg(video ? 'IC-MIO-032' : 'IC-CHT-012')]),
+    el('div', { class: 'call-row-main' }, [
+      el('div', { class: 'call-row-t', text: video ? (r.direction === 'in' ? (state.role.name || 'TA') + ' 视频来电' : '我和 ' + (state.role.name || 'TA') + ' 视频通话') : (r.direction === 'in' ? (state.role.name || 'TA') + ' 来电' : '我拨给 ' + (state.role.name || 'TA')) }),
+      el('div', { class: 'call-row-s', text: (r.status === 'missed' ? '未接听' : '通话 ' + fmtSec(r.duration || 0)) + ' · ' + fmtDay(r.ts) })
+    ]),
+    el('span', { class: 'tiny muted', text: r.direction === 'in' ? '↙' : '↗' })
+  ]);
+}
+
 /** 通话记录（从聊天更多菜单或通话面板打开） */
 export async function callHistory() {
   const records = (await all('calls')).sort((a, b) => (b.ts || 0) - (a.ts || 0));
@@ -58,14 +71,7 @@ export async function callHistory() {
       el('div', { class: 'e-p', text: '拨一通给 TA，记录会留在这里' })
     ]));
   } else {
-    records.forEach((r) => node.appendChild(el('div', { class: 'call-row', onclick: () => rowMenu(r, node) }, [
-      el('div', { class: 'call-row-ic' + (r.status === 'missed' ? ' missed' : '') }, [iconImg('IC-CHT-012')]),
-      el('div', { class: 'call-row-main' }, [
-        el('div', { class: 'call-row-t', text: r.direction === 'in' ? (state.role.name || 'TA') + ' 来电' : '我拨给 ' + (state.role.name || 'TA') }),
-        el('div', { class: 'call-row-s', text: (r.status === 'missed' ? '未接听' : '通话 ' + fmtSec(r.duration || 0)) + ' · ' + fmtDay(r.ts) })
-      ]),
-      el('span', { class: 'tiny muted', text: r.direction === 'in' ? '↙' : '↗' })
-    ])));
+    records.forEach((r) => node.appendChild(callRowNode(r, () => rowMenu(r, node))));
   }
   sheet({ title: '通话记录', node });
 }
@@ -81,13 +87,7 @@ function rowMenu(r, listNode) {
           el('div', { class: 'e-h', text: '还没有通话记录' })
         ]));
       } else {
-        records.forEach((x) => listNode.appendChild(el('div', { class: 'call-row', onclick: () => rowMenu(x, listNode) }, [
-          el('div', { class: 'call-row-ic' + (x.status === 'missed' ? ' missed' : '') }, [iconImg('IC-CHT-012')]),
-          el('div', { class: 'call-row-main' }, [
-            el('div', { class: 'call-row-t', text: x.direction === 'in' ? (state.role.name || 'TA') + ' 来电' : '我拨给 ' + (state.role.name || 'TA') }),
-            el('div', { class: 'call-row-s', text: (x.status === 'missed' ? '未接听' : '通话 ' + fmtSec(x.duration || 0)) + ' · ' + fmtDay(x.ts) })
-          ])
-        ])));
+        records.forEach((x) => listNode.appendChild(callRowNode(x, () => rowMenu(x, listNode))));
       }
       toast('已删除');
     } }

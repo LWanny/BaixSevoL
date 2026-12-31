@@ -1867,6 +1867,7 @@ export default async function pageChat(view) {
       { label: '决策币', icon: 'IC-MIO-048', onSelect: rollCoin },
       { label: '踪迹',   icon: 'IC-MIO-049', onSelect: openTraceRadar },
       { label: '位置',   icon: 'IC-MIO-050', onSelect: openLocationSheet },
+      { label: '视频通话', icon: 'IC-MIO-051', onSelect: () => import('../videoCall.js').then((m) => m.openVideoMenu()) },
       { label: '留言箱', icon: 'IC-CHT-004', onSelect: () => go('/msgbox') },
       { label: '通话',   icon: 'IC-CHT-012', onSelect: openCallMenu },
       { label: '一起听', icon: 'IC-MIO-031', onSelect: () => go('/music') },
